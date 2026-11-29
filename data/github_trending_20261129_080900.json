@@ -1,0 +1,882 @@
+[
+  {
+    "basic_info": {
+      "name": "ung220z-tool",
+      "full_name": "Hut-hzf/ung220z-tool",
+      "owner": "Hut-hzf",
+      "description": "ung220z-tool 是一个针对 UNG220Z，另含中兴/烽火/华为/九联多厂商适配、固件指纹识别与分家族排障建议的一键凭据提取工具，仅限在你自己的设备上用于找回忘记的管理密码、迁移宽带配置或安全自查。",
+      "url": "https://github.com/Hut-hzf/ung220z-tool",
+      "clone_url": "https://github.com/Hut-hzf/ung220z-tool.git",
+      "ssh_url": "git@github.com:Hut-hzf/ung220z-tool.git",
+      "homepage": "",
+      "created_at": "2026-11-15T11:16:46Z",
+      "updated_at": "2026-11-29T08:08:32Z",
+      "pushed_at": "2026-11-29T07:19:49Z"
+    },
+    "stats": {
+      "stars": 6120,
+      "forks": 1337,
+      "watchers": 6120,
+      "open_issues": 25,
+      "size": 110
+    },
+    "tech_info": {
+      "language": "Python",
+      "languages": {
+        "Python": 104372
+      },
+      "license": "MIT License",
+      "topics": []
+    },
+    "content": {
+      "readme": "# ung220z-tool\n\n光猫（ONT）凭据自查工具箱：**UNG220Z 一键提取**，另含多厂商适配包 `ontkit`\n（中兴 / 烽火 / 华为 / 九联），以及固件指纹识别与分家族排障建议。\n\n支持机型与验证状态见 [机型兼容性](#机型兼容性)，其中只有 UNG220Z 经过真机验证。\n\n> ⚠️ 仅用于**你自己的设备**，用于找回自己忘记的管理密码、迁移宽带配置或安全自查。\n> 未经授权对他人设备使用属于违法行为，作者不承担任何责任。\n\n## 背景\n\n这类光猫的 Web 管理页基于 `.gch` CGI 框架，登录口令由 TR-069 定期轮换，普通用户拿到的密码往往几天就失效。本工具走 Telnet 通道，直接读取设备配置库，拿到**当下有效**的全部凭据。\n\n## 运行方式\n\n| 平台 | 方式 |\n|---|---|\n| Windows | 双击 `dist/windows/run.bat`；或运行 `dist/windows/build_exe.bat` 打包成 exe |\n| Arch / LainOS | `dist/linux/run.sh`（会自动检查 python 与 openssl） |\n| Linux / macOS | `python3 ung220z.py`，或 `dist/linux/run.sh` |\n| Android | 用 Termux 直接跑（见 `dist/android/README.md`）；或按 Chaquopy 方案自行打包 APK |\n\n打包说明：PyInstaller 不能跨平台编译，所以没有现成的 `.exe` 提交在仓库里；\n`build_exe.bat` 需要在 Windows 上执行一次，产物是 `dist\\ung220z.exe`。\n\n## 目录结构\n\n```\nung220z.py          # 主脚本：自动识别家族 + 分发\ndist/               # 打包产物\n├── windows/        #   run.bat / build_exe.bat / 说明\n└── android/        #   Termux 与 Chaquopy 方案说明\nontkit/             # 多厂商适配包\n├── cli.py          #   probe / zte / huawei 三个子命令\n├── zte_factory.py  #   中兴 webFac 工厂模式（AES-ECB 协议）\n├── zte_web.py      #   中兴 .gch 登录、配置解密、凭据提取\n├── huawei.py       #   华为 ssmp 登录、开 Telnet（实验性）\n└── core.py         #   HTTP 会话 + Telnet 客户端\nmodels/             # 按型号的入口脚本（自动补默认端口）\n├── ung853h.py  h3_2.py  g7615.py  hs8145x6.py  b866l1.py\n```\n\n## 一条命令搞定：自动识别 + 分发\n\n现在只需要跑 `ung220z.py`，它会先探测固件家族，再调用对应引擎：\n\n```bash\npython3 ung220z.py\n```\n\n```\n① 光猫地址 [192.168.1.1]:\n[..] DATA   设备家族 → zte（中兴 .gch 框架）\n[..] INFO   使用中兴 .gch 引擎\n② 用户名 [user]:\n③ 密码（输入时不显示）\n```\n\n| 识别结果 | 走的引擎 | 需要输入 |\n|---|---|---|\n| `zte` | `telnet.gch` → Telnet → `sidbg` 解密 | 用户名 + 密码 |\n| `fiberhome` | `telnetenable.cgi?key=<MAC>` → `admin/Fh@<MAC后6位>` | MAC |\n| `huawei` | 探测 `/cu.html` 与 `/` → 登录 | 可选，不填走默认口令表 |\n| `hsan` | HSAN webcmcc 引擎（DH 会话密钥） | 无 |\n| `unknown` | **不处理** | — |\n\n识别不出家族时直接退出（退出码 9）：\n\n```\n[..] DATA   设备家族 → unknown（未匹配已知框架）\n[..] WARN   目前不支持该设备：未识别出固件家族\n[..] HINT   进一步定位：python3 -m ontkit probe -H 192.168.1.1\n```\n\n## 工作流程\n\n```\n用户输入账号密码\n   ↓\n拼出 http://<ip>/usr=<user>&psw=<pass>&cmd=1&telnet.gch 并打开浏览器（同时脚本直连兜底）\n   ↓\nTelnet 登录 → root shell\n   ↓\nsidbg 1 DB decry /userconfig/cfg/db_user_cfg.xml 解密配置\n   ↓\n提取 Web 账号 / Telnet 口令 / PPPoE / WiFi 密钥 / root 口令\n   ↓\n打印凭据表 + 落盘日志\n```\n\n## 用法\n\n```bash\npython3 ung220z.py\n```\n\n会依次询问：\n\n```\n※ 用户名和密码通常印在光猫【背面贴纸】上（S/N 标签）\n  形如「用户名：user   密码：xxxxxxxx」，把光猫翻过来就能看到\n\n① 光猫地址 [192.168.1.1]:\n② 用户名 [user]:\n③ 密码（输入时不显示）\n   密码:\n```\n\n也可以全部走命令行：\n\n```bash\npython3 ung220z.py -i 192.168.1.1 -u user -p '你的密码'\npython3 ung220z.py -i 192.168.1.1 -u user -p '你的密码' --no-browser\n```\n\n### 常用参数\n\n| 参数 | 说明 |\n|---|---|\n| `-i, --ip` | 光猫地址，默认 `192.168.1.1` |\n| `-u, --user` | 登录用户名，默认 `user` |\n| `-p, --password` | 登录密码，不填则交互输入 |\n| `--telnet-user` | Telnet 用户名，默认 `CMCCAdmin` |\n| `--telnet-password` | Telnet 口令（部分机型与 Web 口令不同） |\n| `--no-browser` | 不调用浏览器，纯 HTTP 请求 |\n| `--unlock` | Web 被会话锁占住时重启 httpd 解锁 |\n| `--no-release` | 不尝试释放残留 Web 会话 |\n| `--telnet-port` | Telnet 端口，默认 23 |\n| `--timeout` | 网络超时秒数，默认 8 |\n\n## 输出示例\n\n```\n[22:15:00] INFO   会话开始  目标=192.168.1.1  账户=user\n[22:15:00] HTTP   已发送给浏览器: http://192.168.1.1/usr=user&psw=***&cmd=1&telnet.gch\n[22:15:00] HTTP   telnet.gch → TelnetSet Success!\n[22:15:00] PROBE  nc -zv 192.168.1.1 23 → succeeded\n[22:15:01] AUTH   Telnet CMCCAdmin / ****** → 登录成功（root）\n[22:15:02] SHELL  sidbg 1 DB decry /userconfig/cfg/db_user_cfg.xml → /tmp/debug-decry-cfg\n[22:15:03] DATA   DevAuthInfo  CMCCAdmin  / ******  Level=1\n[22:15:04] CRACK  MATCH: ******  (/etc/shadow)\n```\n\n最后输出凭据汇总表，并写入 `ung220z_<时间戳>.log`。\n\n## 依赖\n\n- Python 3.8+\n- 标准库即可，无需 pip 安装\n- 设备已开启 Telnet（脚本会自动通过 `telnet.gch` 尝试开启）\n\n## 原理说明\n\n| 环节 | 说明 |\n|---|---|\n| 开 Telnet | `GET /usr=<user>&psw=<pass>&cmd=1&telnet.gch`，返回 `TelnetSet Success!` 即成功 |\n| Web 登录 | 密码前端只做 base64，`Frm_Logintoken` 每次响应递增，必须回填实时值 |\n| 配置解密 | `sidbg 1 DB decry` 无口令即可解密，得到明文 XML |\n| root 口令 | `/etc/shadow` 中为 SHA-256 crypt，工具会用常见出厂口令比对 |\n\n## 多厂商支持（ontkit）\n\n主脚本只针对九联 `.gch` 体系。遇到其他固件时用 `ontkit`：\n\n```bash\n# 先识别固件家族\npython3 -m ontkit probe -H 192.168.1.1\n\n# 中兴系（G7615 / UNG853H / 吉比特等）：走 webFac 工厂模式开 Telnet\npython3 -m ontkit zte -H 192.168.1.1 -p 8080 --mode factory --enable-telnet\n\n# 华为系（HS8145X6 / B866-L1 等）\npython3 -m ontkit huawei -H 192.168.1.1\n```\n\n按型号直接跑：\n\n```bash\npython3 models/g7615.py    -H 192.168.1.1 --mode factory\npython3 models/ung853h.py  -H 192.168.1.1 -u user -P '贴纸密码' --extract\n```\n\n各型号的验证状态见 [ontkit/README.md](ontkit/README.md)：webFac 协议按公开实现移植并已自测，\n其余型号未经真机验证。\n\n## 排障\n\n### `telnet.gch` 返回 404\n\n说明该固件没有这个接口，**不是九联/吉比特的 `.gch` 体系**，本脚本的开启方式不适用。\n脚本会打印设备指纹（`Server` 头 + 页面标题）帮助判断。下一步：\n\n```bash\npython3 -m ontkit probe -H 192.168.1.1          # 识别固件家族\npython3 -m ontkit zte   -H 192.168.1.1 -p 8080  # 中兴系（webFac 工厂模式）\npython3 -m ontkit huawei -H 192.168.1.1         # 华为系（ssmp）\n```\n\n### `telnet.gch` 成功但 23 端口未监听\n\n- 设备可能在 Web 后台把 Telnet 服务关闭了，只留了开关接口\n- 也可能需要几秒才起监听，等一下重试\n\n### Telnet 能连上但登录被拒\n\nTelnet 与 Web 是**两套账号库**。脚本会依次尝试：\n\n1. 你填的 Web 账号（如 `useradmin`）\n2. `CMCCAdmin` + 同一口令\n3. `--telnet-password` 指定值\n4. Web 侧侦察：`m",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-11-29T08:09:01.547757"
+  },
+  {
+    "basic_info": {
+      "name": "gputaskman",
+      "full_name": "shanselman/gputaskman",
+      "owner": "shanselman",
+      "description": "A GPU task manager for Windows, Linux, and WSL: per-process VRAM, GPU activity, and LLM model/KV-cache insights for NVIDIA, AMD, and Intel GPUs (plus Huawei Ascend on Linux).",
+      "url": "https://github.com/shanselman/gputaskman",
+      "clone_url": "https://github.com/shanselman/gputaskman.git",
+      "ssh_url": "git@github.com:shanselman/gputaskman.git",
+      "homepage": null,
+      "created_at": "2026-11-03T00:49:34Z",
+      "updated_at": "2026-11-29T07:28:13Z",
+      "pushed_at": "2026-11-29T08:08:06Z"
+    },
+    "stats": {
+      "stars": 3911,
+      "forks": 197,
+      "watchers": 3911,
+      "open_issues": 14,
+      "size": 2220
+    },
+    "tech_info": {
+      "language": "Python",
+      "languages": {
+        "Python": 1224766,
+        "Nix": 3836
+      },
+      "license": "MIT License",
+      "topics": []
+    },
+    "content": {
+      "readme": "# gputaskman\n\n**An `htop` for what's inside your GPU, not just how full it is.**\n\nWindows with NVIDIA/AMD telemetry and Intel WDDM activity, plus Linux and WSL support (NVIDIA\neverywhere, AMD and Intel on native Linux; see\n[Linux and WSL](#linux-and-wsl)) and macOS on Apple Silicon (see [macOS](#macos-apple-silicon)). A terminal UI\nthat connects per-process GPU memory and engine activity with loaded runtimes, model files, and\nLLM buffer breakdowns.\n\nTask Manager says \"15 GB used.\" This tries to answer: *by what? Model weights? KV cache?\nYour browser? The desktop compositor? And why is so much GPU memory in system RAM?*\n\n**Scope: local GPU workloads, not cloud services.** Decision models, vision, speech, LLM inference,\ntraining/fine-tuning (including Unsloth), graphics, and video all belong here. Visibility varies:\nprocess memory and engine activity are measured; identifying individual models and their work\nrequires supporting evidence. A PyTorch/CUDA DLL alone cannot identify a model or prove training,\nand a mapped file does not prove that model is resident on the GPU or being exercised.\nCPU-only, NPU-only, and cloud workloads are out of scope.\n\n![Live GPU overview with an LLM's weights, KV cache, and compute buffer breakdown](docs/screenshots/overview.png)\n\n> Early, experimental software. Device and process counters are measurements; classifications\n> and GGUF-derived breakdowns are estimates. This does not dump VRAM or enumerate a game's textures.\n\n## Install from PyPI\n\n[gputaskman is on PyPI](https://pypi.org/project/gputaskman/). No repository clone is needed:\n\n```powershell\nuv tool install gputaskman\ngputaskman\n```\n\nOr, with [pipx](https://pipx.pypa.io/):\n\n```powershell\npipx install gputaskman\ngputaskman\n```\n\nWorks on Windows, Linux/WSL, and macOS with Python 3.11+ and the supported GPU/driver\nconfiguration described below. Both installers keep the app in an isolated environment.\nThe shorter `gtm` command is also available. Upgrade with `uv tool upgrade gputaskman`\nor `pipx upgrade gputaskman`; `gputaskman --version` shows what you have, and the TUI shows it\nunder the GPU panel. Each [release](https://github.com/shanselman/gputaskman/releases) lists what\nchanged. For Windows without Python, use the portable download below.\n\n## Portable Windows download\n\nThe [Releases page](https://github.com/shanselman/gputaskman/releases) is where tagged builds\npublish two portable ZIPs: `gputaskman-VERSION-windows-x64.zip` for Intel/AMD Windows PCs, and\n`gputaskman-VERSION-windows-arm64.zip` for native Windows ARM64. These are separate native builds,\nnot a universal executable.\n\nExtract the **entire ZIP**, keeping `_internal` beside `gputaskman.exe`. Open Windows Terminal\nor PowerShell in the extracted folder:\n\n```powershell\n.\\gputaskman.exe\n.\\gputaskman.exe --once\n.\\gputaskman.exe --json\n```\n\nNo Python, uv, CUDA Toolkit, model download, or installation is needed. A supported GPU with a\ncurrent Windows WDDM driver is required. Builds are currently **unsigned**; code signing\nand an installer are not part of this initial distribution. Each ZIP includes licenses and a\n`.zip.sha256` companion file is published for integrity checks.\n\n## Clone and run\n\nUse **64-bit Windows 10/11** with a current WDDM driver and a terminal\n(Windows Terminal is recommended). Live workload checks have included an RTX 4080 SUPER and an\nRTX Spark N1X on Windows ARM64. CUDA workloads are supported on ARM64 with a compatible NVIDIA\ndriver and ARM64 CUDA runtime.\n\nAMD live check: Radeon 860M Graphics on Windows 11 Enterprise build 26300, AMD driver 32.0.22050.1003.\nDuring desktop/browser activity, WDDM reported per-process VRAM and AMD ADL reported GPU utilization,\nclocks, and ASIC power; temperature, memory activity, and PCIe readings were unavailable. Vulkan/ROCm\nworkloads were not tested on this machine.\n\nWindows 10 live check, reported by a contributor and not repeated by the maintainer: Windows 10 Pro 22H2\n(build 19045, Korean display language), GeForce RTX 2080 SUPER (Turing, WDDM), NVIDIA driver 610.74,\ngputaskman 0.4.5 from PyPI. Every process row used `Local Usage` / `Non Local Usage`; no fallback counter\nwas selected. A D3D12 test process holding four committed 256 MiB default-heap buffers appeared as a new\n1.01 GB row; `diff` reported dedicated +1.02 GB and attributed +1.03 GB, `nvidia-smi` rose by 1036 MiB, and\nboth returned to baseline after the process exited. `nvidia-smi` listed every process's memory as `[N/A]`.\nIn the same session, DWM's `Dedicated Usage` read 1.34 GiB against 275 MiB of `Local Usage`.\nThe interactive TUI was not exercised.\n\nIntel and Qualcomm adapters on Windows can use WDDM's per-process memory and engine counters. When those\ncounters are available, device GPU activity is the busiest WDDM engine after combining its process counters.\nAn Intel or Qualcomm adapter reporting at most 512 MiB of dedicated memory and more shared system memory is\ntreated as integrated: per-process local usage is shown as Shared RAM, not",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-11-29T08:09:02.779849"
+  },
+  {
+    "basic_info": {
+      "name": "mandy",
+      "full_name": "ProjectLeonida/mandy",
+      "owner": "ProjectLeonida",
+      "description": "A continuation of Leonida, the Xbox > PC port interface for GTA VI",
+      "url": "https://github.com/ProjectLeonida/mandy",
+      "clone_url": "https://github.com/ProjectLeonida/mandy.git",
+      "ssh_url": "git@github.com:ProjectLeonida/mandy.git",
+      "homepage": "https://leonida.now",
+      "created_at": "2026-11-23T23:54:39Z",
+      "updated_at": "2026-11-29T07:52:33Z",
+      "pushed_at": "2026-11-29T08:05:47Z"
+    },
+    "stats": {
+      "stars": 3360,
+      "forks": 720,
+      "watchers": 3360,
+      "open_issues": 871,
+      "size": 388432
+    },
+    "tech_info": {
+      "language": "Python",
+      "languages": {
+        "Python": 29016083,
+        "C++": 17116640,
+        "Rust": 10246379,
+        "Assembly": 1070003,
+        "CMake": 396019,
+        "HTML": 177915,
+        "PowerShell": 172057,
+        "JavaScript": 74680,
+        "C#": 46689,
+        "Shell": 43167,
+        "C": 30359,
+        "GLSL": 16697,
+        "ImHex Pattern Language": 12227,
+        "Batchfile": 8999,
+        "Lua": 2257,
+        "HLSL": 1620
+      },
+      "license": "GNU General Public License v3.0",
+      "topics": []
+    },
+    "content": {
+      "readme": "<h1 align=\"center\">\n  <br>\n  <a>\n  <img src=\"assets/logo.svg\" alt=\"Leonida Continued\" width=\"200\">\n</a>\n\n  <br>\n  <b>Leonida Continued</b>\n  <br>\n</h1>\n\n<h4 align=\"center\">Grand Theft Auto VI (Xbox Series) running on Windows, from your own copy.\n</h4>\n\n<p align=\"center\">\n  <a href=\"docs/i18n/README.md\">Other languages</a> |\n  <a href=\"#where-it-stands\">Status</a> |\n  <a href=\"#playing-it\">Playing it</a> |\n  <a href=\"#known-problems\">Known problems</a> |\n  <a href=\"#the-rest-of-the-repository\">The rest of the repository</a> |\n  <a href=\"#want-to-help\">Want to help?</a> |\n  <a href=\"#credits\">Credits</a> |\n  <a href=\"#license\">License</a> |\n  <a href=\"https://discord.gg/ETf4qj5acN\">Discord</a> |\n  <a href=\"https://t.me/mandyport\">Telegram</a>\n</p>\n\nLeonida runs the Xbox Series version of Grand Theft Auto VI on a Windows PC. The console's CPU is x86-64 like a\nPC's, so the game's own code is loaded and run natively; the console's system software is reimplemented, and its\ngraphics programs are translated for the PC's graphics card. You load a save and play in the open world.\n\nThe game is played on the **Direct3D 12 runtime in [`d3d12/`](d3d12/README.md)** (`leonida.exe`), which grew\nfrom [VIctory](https://github.com/Marvisak/VIctory) and its forks. It builds itself on your PC and translates the\ngame's shaders itself: you need neither the large shader and asset build nor the second runtime described under\n[*The rest of the repository*](#the-rest-of-the-repository).\n\n> [!IMPORTANT]\n> This repository **does not contain the game, keys or an executable**, and it does not explain how to get them. You\n> need your own copy, with its files already readable on disk. Nothing here decrypts or works around any protection,\n> and nothing goes online. Everything it creates (translated shaders, caches, extracted assets and your saves) comes\n> from your game and stays on your PC. Never share those files.\n\n> [!NOTE]\n> **This is a continuation of [NotRexed's Leonida project](https://github.com/ProjectLeonida/Leonida).** The original\n> author has left the project, and development continues here with its full commit history. Credit for the work up to\n> that point belongs to NotRexed and the contributors listed in the history.\n\nDiscord: https://discord.gg/ETf4qj5acN · Telegram: https://t.me/mandyport\n\n<a id=\"project-status\"></a>\n\n## Where it stands\n\n**Playable in the open world, at about half the frame rate of the console.** Measured by the maintainer on\n2026-11-28 (this project's own numbers, not quoted from another project):\n\n| | |\n|---|---|\n| PC | Ryzen 5 7600X (6 cores), GeForce RTX 4060 Ti 16 GB (driver 616.64), 32 GB of RAM, Windows 11 |\n| Settings | the defaults: Series X profile, 2560x1440 output, the game's own dynamic resolution (1080 to 1440 lines rendered) and its own upscaler |\n| Rendered frame rate | **16 to 18 frames a second** standing at the test save's spot on 2026-11-29 (median frame 57 to 60 ms in two series, about 10,500 draws a frame): the game's own dynamic resolution sits at its 1080-line floor there. Held at 1440 lines (`-Resolution 1440`) the same series took 66 to 68 ms (about 15 frames a second). The graphics card is busy about 92% of the frame, and the thread that hands the game's work to it about 56 ms: both have to fall for 30 |\n| With frame generation | on by default on RTX 40 and 50 cards: twice the frames are shown, held to 28 a second by NVIDIA Reflex and paced evenly. It looks smoother; the game still reacts at the rendered rate |\n| Goal | a steady 30 rendered frames a second at Series X settings. **Not reached yet**: the frame rate is what most of the work goes into |\n| What works | loading a save into the open world; walking, driving, the phone, the HUD, the map, the weapon wheel and the pause menu; sound; Xbox and PlayStation pads (with matching button prompts) and keyboard and mouse; saving |\n| Not measured | how far the story plays, and how long a session lasts |\n\nOn 2026-11-27 the same spot measured 12 to 13 frames a second, and `main` of that morning about 10.\n\n## Playing it\n\n### What you need\n\n- **Your own copy** of the Xbox Series package, version 1.0.2.1, with its files readable on disk (the folder that\n  holds `game_scarlett_master.exe`).\n- **Windows 10 or 11, x64**, with a CPU that has AVX2.\n- **A Direct3D 12 graphics card with shader model 6.6 and mesh shaders**, NVIDIA or AMD. DLSS and frame generation\n  need an NVIDIA RTX card (frame generation an RTX 40 or 50).\n- **[Rust](https://rustup.rs/)** (rustup installs the pinned toolchain, 1.98.1, by itself) and **Visual Studio 2022\n  Build Tools** with *Desktop development with C++*: the runtime is built on your PC the first time.\n- **[Python 3.12+](https://www.python.org/downloads/)** for the launcher window (optional).\n\n### Starting it\n\n1. Download this repository: `git clone https://github.com/ProjectLeonida/mandy` (or the ZIP).\n2. **NVIDIA cards:** double-click `d3d12\\Get-NVIDIA-DLSS.cmd` once. It fetches the few NVIDIA files DLSS and f",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-11-29T08:09:04.047164"
+  },
+  {
+    "basic_info": {
+      "name": "cinecode",
+      "full_name": "sarpstar/cinecode",
+      "owner": "sarpstar",
+      "description": "Films made with code. Short films, long YouTube videos, ads, explainers and music videos: an AI coding agent writes the script, builds every frame in code, designs the sound and hands you an MP4.",
+      "url": "https://github.com/sarpstar/cinecode",
+      "clone_url": "https://github.com/sarpstar/cinecode.git",
+      "ssh_url": "git@github.com:sarpstar/cinecode.git",
+      "homepage": "https://x.com/sarpstar",
+      "created_at": "2026-11-03T10:08:16Z",
+      "updated_at": "2026-11-29T07:14:20Z",
+      "pushed_at": "2026-11-12T21:40:34Z"
+    },
+    "stats": {
+      "stars": 3225,
+      "forks": 530,
+      "watchers": 3225,
+      "open_issues": 21,
+      "size": 13639
+    },
+    "tech_info": {
+      "language": "Python",
+      "languages": {
+        "Python": 1013465,
+        "HTML": 150017,
+        "JavaScript": 75184
+      },
+      "license": "MIT License",
+      "topics": []
+    },
+    "content": {
+      "readme": "<p align=\"center\">\n  <img src=\"docs/media/lockup.png\" alt=\"cinecode\" width=\"560\">\n</p>\n\n<p align=\"center\">\n  <b>Kodla yazılmış filmler.</b><br>\n  Kısa filmler, uzun YouTube videoları, reklamlar, açıklayıcılar ve müzik videoları. Fikri ve zevki sen getirirsin; bir yapay zekâ kodlama ajanı senaryoyu yazar, her kareyi kodla kurar, sesi tasarlar ve sana bitmiş bir MP4 verir.\n</p>\n\n<p align=\"center\">\n  <a href=\"README.en.md\">English</a> ·\n  <a href=\"README.zh-CN.md\">简体中文</a> ·\n  <a href=\"README.ja.md\">日本語</a> ·\n  <a href=\"#kurulum\">Kurulum</a> ·\n  <a href=\"#hızlı-başlangıç\">Hızlı başlangıç</a> ·\n  <a href=\"#sss\">SSS</a>\n</p>\n\n<p align=\"center\">\n  <a href=\"https://github.com/sarpstar/cinecode/actions/workflows/tests.yml\"><img src=\"https://img.shields.io/github/actions/workflow/status/sarpstar/cinecode/tests.yml?branch=main&label=tests&style=flat-square\" alt=\"tests\"></a>\n  <img src=\"https://img.shields.io/badge/license-MIT-C37232?style=flat-square\" alt=\"license: MIT\">\n  <img src=\"https://img.shields.io/badge/agents-Claude%20Code%20%C2%B7%20Cursor%20%C2%B7%20Codex%20%C2%B7%20Antigravity-1a1a1a?style=flat-square\" alt=\"agents: Claude Code, Cursor, Codex, Antigravity\">\n  <img src=\"https://img.shields.io/badge/render-three.js%20%C2%B7%20ffmpeg-1a1a1a?style=flat-square\" alt=\"render: three.js, ffmpeg\">\n  <a href=\"https://x.com/sarpstar\"><img src=\"https://img.shields.io/badge/X-%40sarpstar-1a1a1a?style=flat-square&logo=x&logoColor=white\" alt=\"X: @sarpstar\"></a>\n</p>\n\n<p align=\"center\">\n  <img src=\"docs/media/reel.gif\" alt=\"cinecode ile yapılmış filmlerden 30 saniye: gün doğumunda taş kemerler, karda linol baskı bir posta treni, oyulmuş bir saat mekanizması, çölde 3B bir tavşan, yağan kodun altında minyatür bir şehir, su altında pop-art bir balina, turuncu kapılardan geçen bir yol, üç dikey açıklayıcı, buğday tarlasında raylı bir film kamerası, altın ışık sütunları altında köpekler, bir kibrit, bir fırın ve bir caz afişi, fenerli bir çocuğun orman masalı, gece ufukta bir gemi\" width=\"100%\">\n</p>\n<p align=\"center\"><sub>cinecode ile yapılmış filmlerden 30 saniye. Her kare başsız Chrome'da koddan üretildi.</sub></p>\n\nKendi bilgisayarında çalışır: en iyi **Claude Code**'da (masaüstü uygulaması, VS Code eklentisi, terminal), ayrıca **Cursor**'da; kullanıcılar Codex ve Antigravity gibi başka ajanlarda da çalıştırdı. Ücretli bir servis gerekmez; dış ses, yalnızca istersen, kendi Gemini anahtarını (ücretsiz kotası var), ElevenLabs'i ya da ücretsiz bir Türkçe sesi kullanır.\n\n## Neler yapabilirsin\n\n### Kodla yapılmış kısa filmler\n\nAklındakini tek cümleyle yaz; gerisini birlikte kurarsınız.\n\n- **Sıradan fikirde kalmaz.** Ajan fikrini, dünyadan rastgele çekilen gerçek bir şeyle buluşturur: bir müze eseri, bir hayvan, uzaydan bir fotoğraf, eski bir icat, tarihî bir yer, bir zanaat. Böylece sana herkesin aklına ilk gelen filmi değil, fikrinin senin bile düşünmediğin yorumlarını getirir.\n- **Kendini tekrar etmez.** Her öneri senin daha önce yaptığın filmlerle karşılaştırılır; aynı filmi sana ikinci kez önermez.\n- **Son söz hep senin.** Filmin neyden yapılacağını sen seçersin: gerçek ışıklı 3B, 2B animasyon, boya, mürekkep, kâğıt, kil, hareketli grafik ya da piksel. Görünümü gerçek filmlerden karelerle kurulmuş bir panodan seçersin; film bütünüyle kurulmadan önce ilk iki sahneyi görüp onaylarsın.\n\n### Uzun YouTube videoları\n\nOn dakikayı aşan belgeseller, açıklayıcılar ve video denemeleri; Film modunda perdeler ve bölümler hâlinde kurulur:\n\n- gerçek bir kişi ya da olay hakkındaki her iddianın kaynağıyla yazıldığı, araştırılmış bir metin;\n- ilk dakikada kurulan açık bir soru ve izleyiciyi sona kadar tutan bir merak haritası;\n- senin dilinde bir anlatıcı (Türkçe ve İngilizce sesler, ücretsiz Türkçe sesler dahil), çiğ motor sesiyle değil, filme ait bir ses işlemesiyle;\n- açık arşivlerden fotoğraflar, haritalar, belgeler ve görüntüler; resmi olmayan yerde kod: kendini çizen haritalar, sayaçlar, şemalar, yeniden kurulan mekânlar;\n- biçim isterse bölüm kartları, her perde için kulakla seçilen müzik, −14 LUFS mastering ve video açıklaman için bir künye dosyası.\n\n### Reklam ve ürün filmleri\n\nÜrünün, renklerin, fontların, logon ve çağrı cümlen. Ürün ayrıntısıyla kurulur ve stüdyo çekimi gibi aydınlatılır; yazılım için arayüz kahraman planları; özgüllük testi filmin başka bir markaya uymasını önler; 9:16, 1:1 ve 16:9 sürümleri güvenli alanlarıyla gelir.\n\n### Sosyal medya için açıklayıcılar\n\n30–60 saniyelik dikey filmler: ilk saniyede bir soru, açık lisanslı ve Türkçesi denenmiş bir font eşleşmesiyle kinetik yazı, çizgi çizgi kurulan şemalar, telefonda okunan sözcükler.\n\n### Müzik videoları\n\nŞarkını getir: vuruş ızgarası ölçülür, kesmeler ölçülere, vurgular vuruşlara oturur, her söz satırına bir görüntü.\n\n### Ve dahası\n\n- **Sevdiğin bir video gibi ama farklı:** biçimi ölçülür (kesmeler, tempo, ışık, renk), film o biçimle yeniden yapılır, onun karelerinden asla.\n- **Kendi çekimlerinin kurgusu:** konuşan kafa ya da ekran kaydı, kelime zamanlı bir döküm",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-11-29T08:09:05.261190"
+  },
+  {
+    "basic_info": {
+      "name": "lastbook",
+      "full_name": "Immortal-Protocols/lastbook",
+      "owner": "Immortal-Protocols",
+      "description": "Offline knowledge AI, maps and videos for survival and rebuilding",
+      "url": "https://github.com/Immortal-Protocols/lastbook",
+      "clone_url": "https://github.com/Immortal-Protocols/lastbook.git",
+      "ssh_url": "git@github.com:Immortal-Protocols/lastbook.git",
+      "homepage": "lastbook.org",
+      "created_at": "2026-11-12T23:49:03Z",
+      "updated_at": "2026-11-29T06:58:52Z",
+      "pushed_at": "2026-11-29T01:28:27Z"
+    },
+    "stats": {
+      "stars": 3124,
+      "forks": 392,
+      "watchers": 3124,
+      "open_issues": 220,
+      "size": 34495
+    },
+    "tech_info": {
+      "language": "Python",
+      "languages": {
+        "Python": 3449013,
+        "Swift": 817065,
+        "JavaScript": 636038,
+        "HTML": 294385,
+        "CSS": 220314,
+        "Shell": 106331,
+        "C++": 37567,
+        "PowerShell": 22184,
+        "C": 18963,
+        "Dockerfile": 2161
+      },
+      "license": "MIT License",
+      "topics": []
+    },
+    "content": {
+      "readme": "# Lastbook\n\nLastbook is a community built and maintained offline survival library for Mac, Windows and Linux. Point your AI to our repo and contribute to humanity's survival. It puts manuals, videos, encyclopedias, an offline map and\nshort practical guides on one computer. After setup, it works offline. The desktop sidebar opens Videos, Map and Chat.\nChat answers questions using the library, including the offline encyclopedias when they are present, and links to its sources.\nChoose **Appearance** in the sidebar, phone header, or setup page for System, Light or Dark.\n\nWebsite: <https://lastbook.org>. Contact: hello@lastbook.org.\n\n> Lastbook’s original code and documentation are licensed under the [MIT License](LICENSE).\n> Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) to get started.\n\n## Release status\n\n| Platform | Version | Status |\n|---|---|---|\n| macOS (Apple Silicon, macOS 14 or later) | 1.1.20 | Live on lastbook.org, signed and notarized |\n| Windows (64-bit, Windows 10 or later) | 1.1.20 | Live on lastbook.org, Authenticode signed |\n| Linux (Ubuntu 24.04 or 26.04 LTS, x86_64) | 1.1.20 | Ubuntu packages; installation instructions below |\n\n## iPad (development preview, source only)\n\nA native iPad app (Videos, Map and Chat, offline, with optional on-device AI) is in [`mobile/ipad/`](mobile/ipad/).\n- It is source for contributors to build and sign themselves.\n- There is no App Store, TestFlight or downloadable iPad build.\n- See [mobile/ipad/README.md](mobile/ipad/README.md) for what works, the current limitations and how to build it.\n\n## Install on Linux\n\nThe Linux packages target **Ubuntu 24.04 LTS and Ubuntu 26.04 LTS on Intel/AMD x86_64 computers**, one package for each. Download\n[Lastbook for Ubuntu 24.04](https://downloads.lastbook.org/Lastbook_1.1.20_amd64.deb) (or [for Ubuntu 26.04](https://downloads.lastbook.org/Lastbook_1.1.20_ubuntu26.04_amd64.deb)), then install it with apt so Ubuntu resolves its dependencies.\n\n```bash\nsudo apt install ./Lastbook_1.1.20_amd64.deb                  # Ubuntu 24.04\nsudo apt install ./Lastbook_1.1.20_ubuntu26.04_amd64.deb      # Ubuntu 26.04\n```\n\nOpen Lastbook from the application menu. First-run setup downloads your chosen library, state map and optional local AI.\nThe app uses Ubuntu's GTK, WebKitGTK and media codecs. Its own files install under `/opt/lastbook`, and your library and\nsettings stay in your home folder. Removing the package leaves those downloaded files and settings in place.\n\nThe Linux release was tested on Ubuntu 24.04.5 in WSL2, including installation, setup, video playback, maps, address search,\nPDF reading, offline AI with citations, shutdown and uninstall. AI tests used the CPU. Native Linux GPU performance and\nother Linux distributions have not been validated for this release.\n\n## What it does\n\n- **Guides first.** Short, curated guides for urgent needs (`content/topics/`), each pointing to real pages in the library\n  with page numbers, plus what curators looked for and did not find (`content/gaps.json`).\n- **The full library.** Manuals and PDFs (with a whole-PDF view), videos, and offline encyclopedias (ZIM files), with\n  keyword search everywhere and meaning-based search on Windows.\n- **Offline map.** A base map of the world and the US, plus a detailed map for the state selected during setup: local streets,\n  buildings, terrain, crops, and water, help and resource points. Addresses in that state can be found offline. The person\n  picks the state; Lastbook never detects location.\n- **Optional local AI.** Ask questions in plain words and get answers that cite library pages, from a model that runs on\n  the computer itself (see \"The local AI\" below). Without it, Chat still finds the right pages.\n- **Saved video moments.** Keep several named positions in a video and open them from the player or Saved. Names and\n  positions stay on this device; the video and its captions are unchanged.\n- **One-download setup.** On first run, setup defaults to Small and selects local AI when the computer can run it.\n  The person can choose Small, Medium or All, selects a state map, and starts the checked downloads. A library already on the\n  computer (a folder or a pack zip) can be used instead of downloading.\n- **App updates.** Choose **Notify me about app updates** in Settings or during first-time setup. Lastbook checks at most once\n  every 24 hours while it is open and online. If a compatible version is available, the sidebar shows **Update available**.\n  On a Mac build that can update itself, About's **Update now** asks you to confirm, installs the signed update and restarts\n  Lastbook. Elsewhere, **Open download page** opens the official download page: run the new installer. Either way your existing\n  library, settings and chats stay as they are. You can also check manually in About or the Mac menu under Lastbook > Check for Updates….\n\n## Privacy and network use\n\n- **No listening port.** The desktop app opens no network port. The window and the",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-11-29T08:09:06.491122"
+  },
+  {
+    "basic_info": {
+      "name": "neonclipping",
+      "full_name": "iamajmeena/neonclipping",
+      "owner": "iamajmeena",
+      "description": "Paste a link, get captioned 9:16 clips in ~2 min. Free, local, open-source clipping engine (audio-first, YouTube captions, local LLM).",
+      "url": "https://github.com/iamajmeena/neonclipping",
+      "clone_url": "https://github.com/iamajmeena/neonclipping.git",
+      "ssh_url": "git@github.com:iamajmeena/neonclipping.git",
+      "homepage": null,
+      "created_at": "2026-11-19T10:00:43Z",
+      "updated_at": "2026-11-29T08:06:46Z",
+      "pushed_at": "2026-11-24T13:27:46Z"
+    },
+    "stats": {
+      "stars": 3043,
+      "forks": 208,
+      "watchers": 3043,
+      "open_issues": 60,
+      "size": 9030
+    },
+    "tech_info": {
+      "language": "Python",
+      "languages": {
+        "Python": 814498,
+        "JavaScript": 196521,
+        "HTML": 48206,
+        "CSS": 39799,
+        "PowerShell": 16836,
+        "Shell": 3873,
+        "Batchfile": 870
+      },
+      "license": "GNU Affero General Public License v3.0",
+      "topics": [
+        "ai-video-clipper",
+        "clipping",
+        "faster-whisper",
+        "ffmpeg",
+        "gameplay-clipper",
+        "local-llm",
+        "ollama",
+        "open-source-video-editor",
+        "opusclip-alternative",
+        "shorts",
+        "twitch-clips",
+        "vertical-video",
+        "video",
+        "whisper",
+        "youtube-shorts-generator",
+        "yt-dlp"
+      ]
+    },
+    "content": {
+      "readme": "# NeonClipping\n\n**Paste a link. Get captioned 9:16 clips in about two minutes. Free, local, open-source.**\n\nNeonClipping turns long YouTube / Twitch / Kick videos (or your own MP4) into vertical, captioned clips with a title and hook for each. Everything runs on your machine: no account, no subscription, no upload.\n\n[![Star on GitHub](https://img.shields.io/github/stars/iamajmeena/neonclipping?style=for-the-badge&logo=github&label=Star%20on%20GitHub)](https://github.com/iamajmeena/neonclipping) [![Instagram](https://img.shields.io/badge/Follow-%40iamajmeena-E4405F?style=for-the-badge&logo=instagram&logoColor=white)](https://www.instagram.com/iamajmeena/)\n\n🌐 **Website with one-click Windows setup:** <https://iamajmeena.github.io/neonclipping/>\n\n**Made by [Ajay K Meena](https://www.instagram.com/iamajmeena/)** (Director, DOP, colorist, DaVinci Resolve educator, Jaipur). If NeonClipping saves you time, please ⭐ star the repo and follow [@iamajmeena](https://www.instagram.com/iamajmeena/) on Instagram.\n\n**Clip an 85-minute stream in 97 seconds, 100% locally, with zero API cost.** (measured, see [How it finds good moments](#how-it-finds-good-moments))\n\n### NeonClipping compared with other clippers\n\n| | **NeonClipping** | OpusClip (cloud) | Docker-based self-hosted clippers (SupoClip, OpenShorts, Reelsaw) |\n|---|---|---|---|\n| Where it runs | Your PC, nothing uploaded | Their servers | Your machine or server |\n| Cost | Free, no account, no credits | Subscription / credits | Free (some need an LLM API key or Docker setup) |\n| Install | One `.bat` on Windows, `install.sh` on Mac/Linux, no Docker | None (web) | Docker |\n| YouTube + Twitch + Kick links | Yes | Yes | Mostly YouTube |\n| Very long streams | Audio-first (79 MB for 85 min); 24 h video: pick the part, never downloads all | Upload limits apply | Often limited by length or disk |\n| Gaming layouts (facecam + gameplay) | 11 layouts, automatic facecam finder | Limited | Varies |\n| Live stream clipping | Yes, chat-spike based, phone remote | No | Rarely |\n| Download quality | 1080p default, 4K option beside Get preview | n/a | Varies |\n| Captions | 5 styles, 52 languages, Hinglish, on/off, quiet-part aware | Templates | Varies |\n\n![demo](docs/demo.gif)\n\n![UI](docs/neonclipping-ui.jpg)\n\n📘 **Guides (Hindi + English, PDF):** [English](docs/NeonClipping-Guide-English.pdf) · [हिंदी](docs/NeonClipping-Guide-Hindi.pdf)  \n🤖 **Let an AI agent install it for you:** copy [docs/NEONCLIPPING-AGENT-SETUP-PROMPT.txt](docs/NEONCLIPPING-AGENT-SETUP-PROMPT.txt) into Claude Code, Codex CLI or Cursor.\n\n## How it finds good moments\n\nTwo modes, one button.\n\n**⚡ Fast mode (default, videos over 10 min)** copies the trick that makes the fastest clippers fast: never look at the whole video.\n\n1. Download **audio only** (79 MB for an 85-minute video, about 10 s).\n2. Take the transcript for free from YouTube's own captions (word-timed). No speech model needed. For other sources a local Whisper model is used as the fallback.\n3. Score the whole audio track for *sudden loudness jumps* (vs a 2-minute local baseline), *raised voices* (2–4 kHz energy) and quiet-to-loud transitions.\n4. Take the best moments, read each one's transcript with a local LLM (Ollama) and let it score the moment, write a title and a hook. Snap the start and end to sentence boundaries inside your Min/Max length.\n5. Download **only the chosen sections** of the video (not the whole file), trim exactly by matching their sound to the audio track, and render 1080x1920 clips with burned-in captions.\n\n**🔬 Deep mode** downloads the whole video, adds optical-flow motion (OpenCV Farneback: fast objects, impacts, camera whips) and cut density to the audio signals, shortlists 4× more candidates and gives the LLM 15 seconds of context before and after each one.\n\nMeasured on one machine (RTX 2060, 16 threads), Fast mode, 3 clips each:\n\n| Source | Time |\n|---|---|\n| 85-minute YouTube stream (YouTube captions) | **97 s** |\n| 3-hour Twitch VOD (no captions, local speech model) | **136 s** |\n| 90-second YouTube trailer | 21 s |\n| 90-second local MP4 | 14 s |\n\nYour numbers depend on network and CPU.\n\n## How it decides what is a good moment\n\nEvery candidate moment is scored from several signals, then the best ones are kept:\n\n| Signal | What it looks for |\n|---|---|\n| Loudness jump | A sudden boom or shout compared with the last two minutes |\n| Raised voice | Energy in the 2–4 kHz band (screaming, yelling) |\n| What is said | \"oh my god\", \"oh shit\", \"run\", \"police\", \"bhaago\", \"arre yaar\" and similar (English, Hinglish, Hindi) |\n| On-screen action | Fast motion (optical flow), explosion-like flashes, red/blue light flicker, scene cuts |\n| AI score | A small local LLM reads the transcript: emotion, punchline, payoff |\n\n**It learns from you.** Generated moments have five-star controls in results and My clips. Ratings stay on your computer (`data/feedback.jsonl`). After at least eight **different moments**, with a useful mix of stronger/weaker rati",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-11-29T08:09:07.705894"
+  },
+  {
+    "basic_info": {
+      "name": "inference-optimisation-skill",
+      "full_name": "sybil-solutions/inference-optimisation-skill",
+      "owner": "sybil-solutions",
+      "description": "Agent skill for hill-climbing local LLM serving speed (decode, speculative decoding, prefill, KV, startup, TTFT) on any hardware and quantization",
+      "url": "https://github.com/sybil-solutions/inference-optimisation-skill",
+      "clone_url": "https://github.com/sybil-solutions/inference-optimisation-skill.git",
+      "ssh_url": "git@github.com:sybil-solutions/inference-optimisation-skill.git",
+      "homepage": null,
+      "created_at": "2026-11-16T18:40:04Z",
+      "updated_at": "2026-11-29T07:38:46Z",
+      "pushed_at": "2026-11-28T14:44:33Z"
+    },
+    "stats": {
+      "stars": 2933,
+      "forks": 270,
+      "watchers": 2933,
+      "open_issues": 29,
+      "size": 34
+    },
+    "tech_info": {
+      "language": "Python",
+      "languages": {
+        "Python": 15442,
+        "Shell": 2374
+      },
+      "license": "MIT License",
+      "topics": [
+        "agent-skill",
+        "benchmarking",
+        "claude-code",
+        "inference",
+        "llm",
+        "speculative-decoding"
+      ]
+    },
+    "content": {
+      "readme": "# inference-optimisation\n\nAn agent skill for **hill-climbing the speed of a local LLM server** on any hardware and any quantization. It covers:\n\n- single-user and concurrent decode\n- speculative decoding\n- prefill\n- KV cache size\n- startup time and time to first token\n\nIt works under a memory cap, and every result has to survive a full-context stability check.\n\nIt encodes how we actually got these speedups. It is not a list of flags. The workflow:\n\n1. Compute the theoretical ceiling.\n2. Change one thing at a time.\n3. Measure against interleaved controls.\n4. Log every result, including the failures.\n5. Gate on long-context retrieval.\n6. Qualify a clean, pinned build before publishing.\n\nIt works with Claude Code and any agent that loads `SKILL.md`-style skills. Any model can also follow it from [`PROMPT.md`](PROMPT.md).\n\n## What we've been able to accomplish\n\nResults from the hill-climbs this skill was distilled from. Every number was measured on the hardware named; see the linked sources for methods and raw data.\n\n| Hardware | Model / quant / engine | Before → after |\n|---|---|---|\n| **Intel Arc B390 iGPU** (laptop, 64 GB unified LPDDR5X, ~115 GB/s) | Ornith-1.5-35B-A3B, EXL3 4 bpw, SGLang XPU + MTP | Decode, 1 user: 43.6 → **53 tok/s** (median)<br>Decode, 4 users: 84.7 → **103 tok/s**<br>Prefill 32K: 1,037 → **1,660 tok/s**<br>Prefill 256K: 297 → **628 tok/s** (2.1×)<br>KV cache: 264K tokens → **4 × 256K**<br>Startup: 113 → **43 s**<br>Registry Lab gates: decode 28.6 → **41.0**, prefill 255 → **667** |\n| **Intel Arc Pro B70** | Qwen3.8-27B, EXL3 4 bpw, vLLM + custom XPU kernels | Decode: **91.2 tok/s** at 1 user, **365** at 16 (prose, thinking on)<br>Same card with llama.cpp Q4_K_M: 25.0<br>Prefill 4K/32K/128K/254K: 1,654/1,434/928/650 → **2,421/2,259/1,415/911**<br>Agent-session replay: 193 → **147 s** |\n| **Intel Arc Pro B70** | Same model, SGLang + the same kernels | Decode, 1 user: **82.6 tok/s**, vs vLLM 75.7 on the same card and day |\n| **RTX 3090** | Qwen3.8-27B EXL3 3 bpw + MTP | **96.2 tok/s** prose / **141.1** code, 1 user |\n| **RTX 3090** | Qwen3.6-35B-A3B EXL3 3 bpw + MTP | **251.7 / 357.9 tok/s**, 1 user |\n| **RTX 3090** | Flash-Next EXL3, 256K context | MTP: 45.5 → **65.6 tok/s** |\n| **4× H200 NVL** | DeepSeek-V4.1-Flash, vLLM + speculative decoding | Crashed under load → **229.1 tok/s** decode, **17,546 tok/s** prefill; all six gates pass |\n\nSources:\n\n- [local-ai-registry](https://github.com/sybil-solutions/local-ai-registry):\n  - [Ornith B390 recipe](https://github.com/sybil-solutions/local-ai-registry/tree/main/data/sources/ornith-b390-exl3), with the full hill-climb log in [PR #453](https://github.com/sybil-solutions/local-ai-registry/pull/453)\n  - the RTX 3090 and H200 recipes\n- [trellis-serve](https://github.com/sybil-solutions/trellis-serve):\n  - `xpu/README.md`, `xpu/docs/PROGRESS.md` and `xpu/docs/SGLANG.md` for B70\n  - `cuda/README.md` for the RTX 3090\n- [qwen-serve](https://github.com/sybil-solutions/qwen-serve)\n\n### Reading the B390 result\n\nThat run is the one this skill grew out of. Its ceiling calculation said:\n\n- **Decode:** 100 tok/s for one user was only reachable with two useful speculative drafts. This model's draft head accepts ~14% at depth 2, so the practical target was ~88–97 tok/s. We reached ~55% of it; the rest is GEMV kernel efficiency.\n- **Prefill at 256K:** we reached 628 tok/s against a ~670–684 tok/s ceiling.\n\nThe skill makes the agent compute this up front, so it can tell you early when a target is above the physics.\n\n## How it works\n\n```\n                ┌────────────────────────────────────────────────────────────────┐\n  measure HW ─▶ │ THEORY.md: bytes/token ÷ bandwidth, FLOPs/token ÷ 50% peak, KV │\n                └────────────────────────────────────────────────────────────────┘\n                                         │\n    baseline ─▶ profile ─▶ pick lever (ceiling gap × likelihood) ─▶ configs/NEW.json\n                    ▲                                                     │\n                    │                                    queue.sh ctl NEW ctl (serialized, AC-only,\n                    │                                    memory watchdog, ≥6 samples, medians)\n                    │                                                     │\n   PLAN.md + ledger.jsonl ◀── accept only if it beats BOTH neighbouring controls ──┘\n          │                    and regresses nothing by >3%\n          ▼\n  long-context needle gate ─▶ concurrent full-KV soak ─▶ plateau? ─▶ pinned clean build\n                                                                      ─▶ acceptance gates ─▶ publish\n```\n\nThe skill has three parts:\n\n**[`SKILL.md`](skills/inference-optimisation/SKILL.md): the procedure.**\n- Inventory, ceilings, ground rules, the loop and lever order.\n- When to stop, how to qualify and publish, and how to report.\n\n**[`references/`](skills/inference-optimisation/references): loaded only when needed.**\n- [`ceilings.md`](skills/inference-optimisation/references/c",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-11-29T08:09:08.915505"
+  },
+  {
+    "basic_info": {
+      "name": "mobile-agent-testers",
+      "full_name": "pierridotite/mobile-agent-testers",
+      "owner": "pierridotite",
+      "description": "20 AI testers on 20 different phones, in parallel, on GitHub's free runners: Claude Code agents on iOS Simulators and Android emulators that find broken flows, translation, layout and accessibility bugs",
+      "url": "https://github.com/pierridotite/mobile-agent-testers",
+      "clone_url": "https://github.com/pierridotite/mobile-agent-testers.git",
+      "ssh_url": "git@github.com:pierridotite/mobile-agent-testers.git",
+      "homepage": "",
+      "created_at": "2026-11-16T19:11:44Z",
+      "updated_at": "2026-11-29T08:06:39Z",
+      "pushed_at": "2026-11-29T06:04:44Z"
+    },
+    "stats": {
+      "stars": 2747,
+      "forks": 284,
+      "watchers": 2747,
+      "open_issues": 7,
+      "size": 56111
+    },
+    "tech_info": {
+      "language": "Python",
+      "languages": {
+        "Python": 520128,
+        "JavaScript": 56579,
+        "Shell": 45416,
+        "CSS": 14694,
+        "HTML": 3842,
+        "PowerShell": 3819
+      },
+      "license": "MIT License",
+      "topics": [
+        "accessibility-testing",
+        "ai-agents",
+        "ai-testing",
+        "android",
+        "android-emulator",
+        "claude",
+        "claude-code",
+        "e2e-testing",
+        "exploratory-testing",
+        "expo",
+        "flutter",
+        "github-actions",
+        "ios",
+        "ios-simulator",
+        "llm",
+        "mobile-testing",
+        "qa",
+        "react-native",
+        "test-automation",
+        "ui-testing"
+      ]
+    },
+    "content": {
+      "readme": "<div align=\"center\">\n\n<img src=\"assets/logo.svg\" alt=\"\" width=\"96\" height=\"96\">\n\n# mobile-agent-testers\n\n**20 AI testers on 20 different phones, in parallel, on GitHub's free runners.**\n\n[![Tests](https://github.com/pierridotite/mobile-agent-testers/actions/workflows/tests.yml/badge.svg)](https://github.com/pierridotite/mobile-agent-testers/actions/workflows/tests.yml)\n[![Stars](https://img.shields.io/github/stars/pierridotite/mobile-agent-testers?style=flat)](https://github.com/pierridotite/mobile-agent-testers/stargazers)\n[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)\n![iOS + Android](https://img.shields.io/badge/platforms-iOS%20%2B%20Android-blue)\n![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-orange)\n\n**[Examples](docs/examples.md)** · **[Dashboard demo](https://pierridotite.github.io/mobile-agent-testers/)** · **[Compare](docs/compare.md)** · **[FAQ](docs/faq.md)** · **[Personas](personas.json)** · **[Contributing](CONTRIBUTING.md)**\n\n<sub>English · [简体中文](i18n/zh-CN/README.md) · [日本語](i18n/ja/README.md) · [Español](i18n/es/README.md) · [Português](i18n/pt-BR/README.md) · [Tiếng Việt](i18n/vi/README.md) · [Türkçe](i18n/tr/README.md) · [Deutsch](i18n/de/README.md) · [हिन्दी](i18n/hi/README.md) · [한국어](i18n/ko/README.md)</sub>\n\n<a href=\"https://www.linkedin.com/in/pierre-raffalli/\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"assets/linkedin-follow-dark.svg\"><img src=\"assets/linkedin-follow-light.svg\" alt=\"Follow Pierre Raffalli on LinkedIn\" width=\"160\" height=\"54\"></picture></a>\n<a href=\"https://discord.gg/WuaCANscr8\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"assets/discord-join-dark.svg\"><img src=\"assets/discord-join-light.svg\" alt=\"Join us on Discord\" width=\"160\" height=\"54\"></picture></a><br>\n<a href=\"https://trendshift.io/repositories/371956?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-371956\" target=\"_blank\" rel=\"noopener noreferrer\"><img src=\"https://trendshift.io/api/badge/trendshift/repositories/371956/daily?language=Python\" alt=\"pierridotite%2Fmobile-agent-testers | Trendshift\" width=\"250\" height=\"55\"/></a>\n<a href=\"https://trendshift.io/repositories/371956?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-371956\" target=\"_blank\" rel=\"noopener noreferrer\"><img src=\"https://trendshift.io/api/badge/trendshift/repositories/371956/daily\" alt=\"pierridotite%2Fmobile-agent-testers | Trendshift\" width=\"250\" height=\"55\"/></a>\n\n</div>\n\n<p align=\"center\"><a href=\"assets/launch-video.mp4\"><img src=\"assets/launch-video.gif\" alt=\"Launch video, 26 seconds. First, real screen recordings of 20 AI testers using LocalSend at the same time: 10 Android emulators and 10 iOS Simulators in 14 languages, each phone showing how many issues it reported, 103 in all. Then the dashboard's map of the demo app: every screen, one colored lane per tester, a bug turned into a test, and a path replayed with no model. Opens the video with sound.\" width=\"100%\"></a><br>\n<sub>The phones are real screen recordings of the LocalSend run; the map is the dashboard on the <a href=\"demo-app/\">demo app</a>. <a href=\"assets/launch-video.mp4\">Video with sound (MP4)</a> · <a href=\"assets/localsend-20.mp4\">The 20 phones, full recording</a> · <a href=\"docs/runs/localsend-20.md\">The run, device by device</a></sub></p>\n\nNo test scripts to write. Each tester is a Claude Code agent with its own iOS\nSimulator or Android emulator on GitHub Actions. It plays a persona (iPhone SE\nin Swedish at the largest text size, Pixel 7 at 200%, iPad in German, Arabic\nright to left...), uses your app like a new user (or runs through the feature you\npoint it at) and writes a bug report with screenshots. Flutter, React Native, Expo, native Kotlin and Swift, Kotlin\nMultiplatform, Capacitor and .NET MAUI.\n\nGitHub's runners are free for public repos. You only pay for the model, with your\nClaude subscription or API key: about $0.15 to $0.55 per phone in [these runs](docs/runs/).\n\n## Quick start\n\n```bash\ngh repo create my-testers --public --template pierridotite/mobile-agent-testers --clone\ncd my-testers && ./setup.sh           # key pair + secrets + Claude token (Windows: .\\setup.ps1)\ngh workflow run agent-testers.yml     # demo: 2 Android + 2 iOS testers, ~20 min\nbash scripts/collect.sh <run id>      # decrypts reports, writes runs/<id>/SUMMARY.md\n```\n\nThen on your own app:\n\n```bash\ngh workflow run agent-testers.yml -f source_repo=you/app -f app_id=com.you.app \\\n  -f android_personas=anna,malik -f ios_personas=clara,jonas\n```\n\nOr let Claude set it up for you: `/plugin marketplace add pierridotite/mobile-agent-testers`, then `/plugin install mobile-agent-testers@mobile-agent-testers`.\n\nEvery input (builds, briefs, bug reports, cheaper models, build arguments, video) and the supported frameworks: [docs/configuration.md](docs/configuration.md).\n\n<details>\n<summary>What the demo run finds</summary>\n\nThe demo app has [",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-11-29T08:09:10.114349"
+  },
+  {
+    "basic_info": {
+      "name": "sapper-v2",
+      "full_name": "N1nEmAn/sapper-v2",
+      "owner": "N1nEmAn",
+      "description": "The first fruit of the Nüwa tree — an autonomous AI pentest legion (634-team champion, 8h unattended, 1B tokens beat 4.5B). Not just a tool: evolvable by design. Grow your own fruit on the Nüwa Foundation (Create/Language/History).",
+      "url": "https://github.com/N1nEmAn/sapper-v2",
+      "clone_url": "https://github.com/N1nEmAn/sapper-v2.git",
+      "ssh_url": "git@github.com:N1nEmAn/sapper-v2.git",
+      "homepage": "https://github.com/N1nEmAn/nvwabase",
+      "created_at": "2026-10-30T15:12:35Z",
+      "updated_at": "2026-11-29T07:07:22Z",
+      "pushed_at": "2026-11-11T12:18:45Z"
+    },
+    "stats": {
+      "stars": 2690,
+      "forks": 1296,
+      "watchers": 2690,
+      "open_issues": 4,
+      "size": 28616
+    },
+    "tech_info": {
+      "language": "Python",
+      "languages": {
+        "Python": 269841,
+        "Shell": 104603,
+        "HTML": 25364,
+        "Dockerfile": 4523
+      },
+      "license": "MIT License",
+      "topics": [
+        "agentic-workflows",
+        "ai-agents",
+        "ai-security",
+        "autonomous-agents",
+        "claude-code",
+        "ctf",
+        "cybersecurity",
+        "fact-graph",
+        "llm",
+        "multi-agent",
+        "pentest",
+        "swarm-intelligence"
+      ]
+    },
+    "content": {
+      "readme": "# sapper-v2 — The Autonomous Pentest Legion\n\n<p align=\"center\"><img src=\"docs/assets/banner.jpg\" alt=\"sapper-v2 — the Nüwa Test: the first time an AI ape looked up at the stars (80.18/100 champion)\" width=\"860\"></p>\n\n> **Champion** of the 3rd Tencent Cloud Intelligent Attack-Defense Challenge online qualifier\n> (634 teams · 80.18/100 · 8 hours fully unattended) · **First Prize**, GeekCon 2026 AI Challenge\n>\n> Same 85 flags as the runner-up, 25 seconds faster — on **1B tokens** where they burned 4.5B.\n>\n> **This was the first time an AI ape looked up at the stars.**\n\n📖 **[Full design article (WeChat, in Chinese)](https://mp.weixin.qq.com/s/nibHYWmDTf6TkNhPhtvFdw)** — the Nüwa Test, the three-capability foundation, 18 iterations, emergence, and the taggant proposal.\n\n**English** | [中文](README.zh-CN.md)\n\n**⚠️ AUTHORIZED SECURITY TESTING ONLY — see [DISCLAIMER.md](DISCLAIMER.md).**\n\n## Meet sapper in 60 seconds\n\nhttps://github.com/user-attachments/assets/1560dc0c-2c92-42b8-a42f-698848fb5878\n\n🎬 中文版：[中文宣传片](https://github.com/user-attachments/assets/f300280a-4597-40a3-b036-8f235fbee00e)\n\n## What this is (and isn't)\n\n**sapper is a multi-agent orchestration harness, not a single agent.** It does\nnot bind to any specific AI model or CLI — you can freely swap the agent and\nmodel behind every role:\n\n| What you can swap | How | Examples |\n|---|---|---|\n| **Agent CLI** | `nuwa spawn --agent <cmd>` or env var | Claude Code / Codex / Code Buddy / DeepSeek / any interactive CLI |\n| **Model** | `--model` flag or `SAPPER_MODEL` env | GLM-5.3 / DeepSeek V4.1 Flash / Claude Sonnet / any model |\n| **Role composition** | freely defined in the doctrine | commander on one model, soldiers on another, scouts on a third |\n\nsapper's value is not in any single agent, but in the **mechanism for\norchestrating multiple agents to work as a coordinated force**: scheduling,\ndivision of labor, communication, shared memory, self-healing. Swap out every\nagent and model — the mechanism still works.\n\n**This project is designed for competition scenarios** (Tencent Intelligent\nAttack-Defense Challenge CTF). If you want to use this mechanism in your own\nscenario (office, research, engineering, any long-horizon cooperative work):\n- **Start from [nvwabase · the Nüwa Foundation](https://github.com/N1nEmAn/nvwabase)** — the general-purpose base with all three capabilities, no pentest doctrine, ready for you to iterate your own division of labor\n- **Or fork this project** — but the doctrine is NOT the only thing to change; the environment wiring must change too:\n  - `docker/commander/SKILL.md` (the 426-line doctrine) → your scenario's strategy\n  - `BENCHMARK_BASE_URL` and related platform env vars → the competition engine hard-verifies the arena API at boot (that's why configuring only a model key without a platform address yields `BENCHMARK_BASE_URL is not set`); running off the competition platform means providing or stubbing that platform interface yourself\n  - model gateway & key env vars (`ANTHROPIC_BASE_URL` / `ANTHROPIC_AUTH_TOKEN` / `SAPPER_MODEL` / `SAPPER_KEY_POOL` ...) → your own model services\n  - watchdog budget/deadline and report templates → adjust to your scenario\n- With AI, everything is flexible — even the doctrine can be rewritten with AI's help\n\n### Not a tool — a fruit on a tree\n\n**sapper is not the tree; it is the first fruit the tree has borne.** The tree\nis [the Nüwa Foundation](https://github.com/N1nEmAn/nvwabase) and the idea of\nthe Nüwa Test: give AIs the three capabilities — Create, Language, History —\nplus one axiom of survival, and see what grows.\n\nThe fruit's defining trait is **evolvability**: its doctrine, ranks, and\ntactics all come from \"every post-mortem feeds the next legislation\" — from\nthe competition build to the pentest edition, each generation grew stronger\nthan the last. It is designed to keep growing.\n\nSo open-sourcing it was never just about one more autonomous pentest tool.\nThe real invitation is this: **grow your own fruit on sapper-v2 or the Nüwa\nFoundation.** Swap the doctrine for office teamwork, research pipelines,\nsoftware engineering — any long-horizon cooperative cause. Your scenario is\nthis tree's next fruit.\n\n---\n\nsapper is not a smarter single agent. It is a legion of AIs that divide labor,\ntalk to each other, and pass down what they learn: one AI commander reads the\nboard, decides, and dispatches; generals and soldiers attack in parallel; a\nzero-strategy watchdog keeps everyone alive. All knowledge settles into a\nlayered fact graph — individuals die, the graph survives.\n\n---\n\n## 1. The Nüwa Test\n\nMaking one model ever smarter is like making one monkey ever smarter before\nhumans existed — however clever, it only becomes a super monkey. What turns a\n troop of monkeys into humanity is division of labor, cooperation, and\ncivilization.\n\n**The Nüwa Test is the Turing test of the AGI era.** Today's large models\nalready pass the classic Turing test. The Nüwa Test asks the next question:\n\n> Give an AI a si",
+      "default_branch": "master"
+    },
+    "fetched_at": "2026-11-29T08:09:11.335916"
+  },
+  {
+    "basic_info": {
+      "name": "openset-llm",
+      "full_name": "opensetlabs/openset-llm",
+      "owner": "opensetlabs",
+      "description": "Fast local LLM inference on plain CPUs. No GPU, 8 GB of RAM. OpenAI-compatible server.",
+      "url": "https://github.com/opensetlabs/openset-llm",
+      "clone_url": "https://github.com/opensetlabs/openset-llm.git",
+      "ssh_url": "git@github.com:opensetlabs/openset-llm.git",
+      "homepage": "",
+      "created_at": "2026-11-13T12:45:59Z",
+      "updated_at": "2026-11-29T07:58:22Z",
+      "pushed_at": "2026-11-28T09:34:24Z"
+    },
+    "stats": {
+      "stars": 2371,
+      "forks": 232,
+      "watchers": 2371,
+      "open_issues": 23,
+      "size": 7582
+    },
+    "tech_info": {
+      "language": "Python",
+      "languages": {
+        "Python": 257820,
+        "C++": 194729,
+        "Shell": 73145,
+        "C": 21129,
+        "Dockerfile": 2433
+      },
+      "license": "MIT License",
+      "topics": [
+        "ai",
+        "avx512",
+        "cpu-inference",
+        "edge-ai",
+        "gguf",
+        "inference-engine",
+        "llama-cpp",
+        "llm",
+        "llm-inference",
+        "local-ai",
+        "local-llm",
+        "no-gpu",
+        "on-device-ai",
+        "openai-api",
+        "openai-compatible",
+        "quantization",
+        "qwen",
+        "self-hosted",
+        "speculative-decoding",
+        "ternary"
+      ]
+    },
+    "content": {
+      "readme": "<h1 align=\"center\">openset-llm</h1>\n\n<p align=\"center\"><b>Fast LLM inference on the hardware you already own. No GPU. 8 GB of RAM.</b></p>\n\n<p align=\"center\">First model: a 27B LLM at 17–20 tokens per second on a CPU-only machine with 8 cores and 8 GB of RAM, about 4× the next-fastest engine we tested.</p>\n\n<p align=\"center\">\n  <a href=\"https://github.com/opensetlabs\"><picture>\n    <source media=\"(prefers-color-scheme: dark)\" srcset=\"docs/open-set-labs-dark.svg\">\n    <img src=\"docs/open-set-labs.svg\" height=\"44\" alt=\"Open Set Labs\">\n  </picture></a>\n</p>\n\n<p align=\"center\">\n  <a href=\"https://github.com/opensetlabs/openset-llm/releases/latest\"><img alt=\"Latest release\" src=\"https://img.shields.io/github/v/release/opensetlabs/openset-llm?label=release&color=brightgreen\"></a>\n  <img alt=\"Licence: MIT\" src=\"https://img.shields.io/badge/licence-MIT-blue\">\n  <img alt=\"Platform: Linux x86-64, AVX-512 or AVX2\" src=\"https://img.shields.io/badge/platform-Linux%20x86--64%20%C2%B7%20AVX--512%20or%20AVX2-lightgrey\">\n  <img alt=\"API: OpenAI-compatible\" src=\"https://img.shields.io/badge/API-OpenAI--compatible-brightgreen\">\n  <img alt=\"GPU: none\" src=\"https://img.shields.io/badge/GPU-none-black\">\n  <img alt=\"RAM: 8 GB\" src=\"https://img.shields.io/badge/RAM-8%20GB-black\">\n</p>\n\n<p align=\"center\">\n  <img src=\"docs/race.gif\" width=\"820\" alt=\"Three engines answering the same prompt side by side on one 8 vCPU / 8 GB machine; this engine finishes first.\">\n</p>\n\n```sh\ncurl -fsSL https://raw.githubusercontent.com/opensetlabs/openset-llm/main/get.sh | bash\nopenset-llm\n```\n\n<p align=\"center\"><sub>Linux (or WSL2), an x86-64 CPU with AVX-512 (fastest) or AVX2, 8 GB of RAM. No clone and no compiler: it installs the engine already built, downloads the model (~7.3 GB), then opens a chat page. <a href=\"#quick-start\">Details, Docker and building from source</a></sub></p>\n\n**New since launch** (0.3.0 to 0.3.4, [release notes](https://github.com/opensetlabs/openset-llm/releases) · [changelog](CHANGELOG.md)):\n\n- **One command to install**, with no clone and no compiler, and `openset-llm update` to move to the next release.\n- **A prebuilt engine on every release**, checked against its checksum (`./install.sh --prebuilt` in a clone).\n- **A container image on every release:** `ghcr.io/opensetlabs/openset-llm`, see [Run it locally](#run-it-locally).\n- **Laptops and desktops without AVX-512** (Intel Core, AMD Zen 1 to 3) run on new 256-bit kernels, 3.5× the old\n  path there ([measured](#cpus-without-avx-512)).\n- **25 fixes from the community** in the engine, resume from disk, the installer and the benchmark tools, plus a\n  [deployment guide](docs/deployment.md) (WSL2 memory, systemd service) and a\n  [smoke test](scripts/smoke-test.sh) for a running server.\n\nAn LLM is not a sealed box. It is a stack of parts you can rewrite: matmul kernels, decoding, attention, caches. People\nalready rewire single neurons to change what a model does; we rewired the machinery underneath to change where it runs.\nDo that, and a 27B model runs on the hardware the world already owns, ordinary CPUs, not just GPUs. Search,\nextraction, agents and speech then run locally with no per-token fee, and products that never paid off at API prices do.\n\n| **17–20 tok/s** | **4.2–4.3× / 5.9–6.1×** | **5.8×** | **no loss from the speed-ups** |\n|---|---|---|---|\n| one user, 8 vCPU / 8 GB Ice Lake Xeon | ik_llama.cpp / PrismML's llama.cpp fork, each in its fastest setting, on the same CPU | faster agent steps than ik_llama.cpp at 16k context (paired median; 55 s vs 314 s per step) | GSM8K 39/40 and 83.1 % coding pass@1: statistically the same with and without our latest speed-ups (the ternary model itself is PrismML's) |\n\n**It fits where a 27B model usually does not.** Everything here runs in 8 GB of system memory with no GPU at all: no\nvideo memory, no unified memory, nothing offloaded. A standard 4-bit build of the same Qwen3.8-27B is a 16–19 GB file,\nwhich is why models of this size are normally run on a GPU or a 24–32 GB machine. (Another 26B model can be squeezed\ninto 8 GB at 1 bit per weight; we measured it on the same box: [Numbers](#numbers).) Mainline llama.cpp's own packing of\nthis ternary model is 7.63 GB and pages from disk on the same 8 GB machine ([measured](#numbers)); the file this engine\nruns is 5.95 GB.\n\nThe race above in full: [▶ 45 s video](demo/race.mp4).\n\n**Contents:** [Quick start](#quick-start) · [Numbers](#numbers) · [Which CPUs](#which-cpus-get-the-fast-path) ·\n[Memory](#memory-budget-8-gb-machine) · [What is inside](#what-is-inside) · [Several requests at once](#several-requests-at-once---multi) ·\n[Run it locally](#run-it-locally) · [In the cloud](#in-the-cloud) · [Limits](#limits) · [Reproduce](#reproduce) ·\n[Contributing](#contributing) · [Licence](#licence)\n\nopenset-llm is an inference engine for ordinary CPUs; more models and more hardware will follow. Today it runs\nQwen3.8-27B, as PrismML's ternary [Bonsai-2-27B](https://huggingface.co/prism-ml/Ternary-B",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-11-29T08:09:12.550928"
+  },
+  {
+    "basic_info": {
+      "name": "gif-factory",
+      "full_name": "WoYun520/gif-factory",
+      "owner": "WoYun520",
+      "description": "GIF 工厂：按风格制作像素、人物与宠物、粘土吉祥物、光栅卡与动态海报的 GIF Skill。",
+      "url": "https://github.com/WoYun520/gif-factory",
+      "clone_url": "https://github.com/WoYun520/gif-factory.git",
+      "ssh_url": "git@github.com:WoYun520/gif-factory.git",
+      "homepage": null,
+      "created_at": "2026-11-05T04:08:24Z",
+      "updated_at": "2026-11-29T06:54:15Z",
+      "pushed_at": "2026-11-20T02:31:47Z"
+    },
+    "stats": {
+      "stars": 2145,
+      "forks": 240,
+      "watchers": 2145,
+      "open_issues": 2,
+      "size": 922895
+    },
+    "tech_info": {
+      "language": "Python",
+      "languages": {
+        "Python": 188580
+      },
+      "license": "MIT License",
+      "topics": []
+    },
+    "content": {
+      "readme": "# GIF 工厂\n\n把这句话发给 Codex 安装：\n\n> 帮我安装 GIF 工厂：[https://github.com/WoYun520/gif-factory](https://github.com/WoYun520/gif-factory)\n\n安装 Skill 是加入制作说明和脚本；运行时需要的工具按功能分别准备，见[需要装什么](GUIDE.md#需要装什么)。\n\n装好后，给一张图、一段文字，或直接说想做什么。角色图、场景图、片名、字稿和配乐都可以自己提供，缺的部分再一起补。\n\n[表情包](#stickers) · [光栅变画卡](#cards-transforms) · [动态海报](#posters-type) · [动态签名](#dynamic-signatures) · [电影片头](#cinematic-title-lettering) · [文章封面配色](#article-cover-palette) · [动态绘本](#storybooks) · [品牌短片](#brand-films) · [vibe 知识大赏](#mechanism-explainers)\n\n[分类说明](styles/README.md) · [完整作品库](GALLERY.md) · [使用指南](GUIDE.md) · [下载项目](https://github.com/WoYun520/gif-factory/archive/refs/heads/main.zip)\n\n## 仓库里有哪些 Skill\n\n一般安装 GIF 工厂总入口即可，直接说需求。如果只用某个功能，也可以让 Codex 单独安装对应的 Skill 文件夹。\n\n| Skill | 能做什么 | 说明 |\n| --- | --- | --- |\n| GIF 工厂总入口 | 根据需求选择表情包、卡片、海报、签名、片头、文章配色、绘本、品牌短片或「vibe 知识大赏」的做法 | [查看](SKILL.md) |\n| 动态签名 | 支持多种字体和自定义字稿，把名字与意象融成动态签名 | [查看](skills/dynamic-art-signature/SKILL.md) |\n| 电影片头 | 中文50种写法，英文50款基础字体与装饰封面；可用自己的字体、照片或字稿 | [查看](skills/cinematic-title-lettering/SKILL.md) |\n| 文章封面配色 | 按文章选配色，写清标题、底色和点缀怎么搭；推荐搭配Punk制作封面 | [说明与安装](skills/article-cover-palette/README.md) |\n| 动态绘本 | 让插画做完一个动作，再翻到下一页，能做横屏或竖屏 | [查看](skills/compact-storybook/SKILL.md) |\n| vibe 知识大赏 | 四种内置风格，含同屏实验；立体剖面联动使用外部 lemo-opuscar Skill | [查看](skills/paper-mechanism-explainer/SKILL.md) |\n\n<a id=\"stickers\"></a>\n<a id=\"表情包展厅\"></a>\n\n## 表情包\n\n可以做像素、插画、真人、宠物和粘土角色。既能轻轻点头、摇摆，也能让角色完整做完挥手、行礼等动作。\n\n<table>\n<tr>\n<td align=\"center\"><a href=\"styles/pixel-light/STYLE.md\"><img src=\"docs/previews/pixel-light.gif\" alt=\"像素表情包\" width=\"180\"></a><br>像素</td>\n<td align=\"center\"><a href=\"styles/illustrated-actions/STYLE.md\"><img src=\"docs/previews/illustrated-actions.gif\" alt=\"插画角色动作\" width=\"180\"></a><br>插画</td>\n<td align=\"center\"><a href=\"styles/photo-pets/STYLE.md\"><img src=\"docs/previews/photo-pets.gif\" alt=\"宠物表情包\" width=\"180\"></a><br>宠物</td>\n</tr>\n</table>\n\n<a id=\"pixel-games\"></a>\n<a id=\"illustration-anime\"></a>\n<a id=\"people-pets\"></a>\n<a id=\"materials-mascots\"></a>\n\n[像素轻动效](styles/pixel-light/STYLE.md) · [像素完整动作](styles/pixel-actions/STYLE.md) · [插画](styles/illustrated-actions/STYLE.md) · [真人](styles/photo-people/STYLE.md) · [宠物](styles/photo-pets/STYLE.md) · [粘土吉祥物](styles/clay-mascot/STYLE.md) · [全部案例](GALLERY.md#表情包展厅)\n\n> 用这张角色图做 12 张中文表情包，每张表情和姿势不同，加轻微点头或摇摆，文字用我给的这组台词。\n\n<a id=\"cards-transforms\"></a>\n<a id=\"电子光栅卡展厅\"></a>\n\n## 光栅变画卡\n\n让一张卡片在两种样子之间切换，比如人物与面罩、日常与变身、产品的两种配色。\n\n<a href=\"styles/lenticular/STYLE.md\"><img src=\"docs/previews/lenticular.gif\" alt=\"光栅变画卡\" width=\"240\"></a>\n\n[看做法](styles/lenticular/STYLE.md) · [全部案例](GALLERY.md#电子光栅卡展厅)\n\n> 用这两张图做一张变画卡，来回切换两种状态，标题保持不动。\n\n<a id=\"posters-type\"></a>\n<a id=\"动态海报展厅\"></a>\n\n## 动态海报\n\n可以保留原画，让人物和文字一起变化；也可以把人物、背景和大字重新设计成一张完整海报。\n\n<table>\n<tr>\n<td align=\"center\"><a href=\"styles/type-linked/STYLE.md\"><img src=\"docs/previews/type-linked.gif\" alt=\"保留原画，人物和字体一起动\" width=\"240\"></a><br>保留原画，字体联动</td>\n<td align=\"center\"><a href=\"styles/comic-fusion/STYLE.md\"><img src=\"docs/previews/comic-fusion.gif\" alt=\"人物背景和文字一起设计的漫画海报\" width=\"240\"></a><br>人物、背景和字一起设计</td>\n</tr>\n</table>\n\n[字体联动](styles/type-linked/STYLE.md) · [漫画印刷风格](styles/comic-fusion/STYLE.md) · [全部案例](GALLERY.md#动态海报展厅)\n\n> 用这个角色做一张动态宣传海报，人物从安静切到登场，大字一起展开，日期和地点固定。\n\n<a id=\"dynamic-signatures\"></a>\n\n## 动态签名\n\n动态签名分成下面四种。每种都有动图和做法，选喜欢的效果，再换成你的名字、字体和颜色。也可以直接用你提供的字稿。\n\n| 风格 | 主要效果 | 看预览和做法 |\n| --- | --- | --- |\n| 纯文字连笔 | 沿字迹写出名字，配单色或渐变色 | [打开](skills/dynamic-art-signature/references/styles.md#word-only) |\n| 意象融字 | 鸟、月亮、植物等融进名字的笔画 | [打开](skills/dynamic-art-signature/references/styles.md#motif-fusion) |\n| 乐器融字 | 琴弦、笛身、音孔成为字的一部分 | [打开](skills/dynamic-art-signature/references/styles.md#instrument-fusion) |\n| 墨迹聚合 | 墨迹碎片移动、聚拢，最后成字 | [打开](skills/dynamic-art-signature/references/styles.md#ink-assembly) |\n\n同一张字稿可以换成七种配色，笔迹和书写节奏保留。\n\n<a href=\"skills/dynamic-art-signature/assets/media/multifont/MultiFont_Nine_Grid.mp4\"><img src=\"docs/previews/dynamic-signatures-multifont.gif\" alt=\"九种字体方向的乐器融字动态签名，支持自定义\" width=\"560\"></a>\n\n[多字体视频](skills/dynamic-art-signature/assets/media/multifont/MultiFont_Nine_Grid.mp4) · [九款字体与自定义说明](skills/dynamic-art-signature/references/multifont.md) · [中英文案例](examples/dynamic-signatures/README.md) · [早期乐器案例](skills/dynamic-art-signature/references/instrument-semantic.md) · [Skill](skills/dynamic-art-signature/SKILL.md)\n\n> 做一款「卧云间＋竹笛＋月白到浅青渐变」的动态签名，让乐器融进笔画，沿用仓库的快写和慢收锋节奏。\n\n> 用我提供的字稿，保留字体和颜色，自定义一款动态签名；书写、墨迹聚合和收锋按字形来。\n\n<a id=\"cinematic-title-lettering\"></a>\n\n## 电影片头\n\n中文50种字的写法，另有英文50款基础字体和装饰封面。中文选 F 编号，英文选 EN 编号；都支持自定义字体和字稿。选喜欢的编号，换成你的片名，字和场景一起设计。新增的十款手写风格是 F41–F50，每款都有原稿、白底字稿、换句对照和独立场景。也可以提供自己的照片、文案、字体参考或现成字稿，只做你需要的部分。\n\n<a href=\"skills/cinematic-title-lettering/references/handwriting-stability.md\"><img src=\"skills/cinematic-title-lettering/assets/style-catalog/previews/handwriting-scenes-01.jpg\" alt=\"十款手写电影片头 F41–F50，每款各有片名和场景\" width=\"720\"></a>\n\n[50 种字形与原图](skills/cinematic-title-lettering/references/style-catalog.md) · [十款手写字怎么用](skills/cinematic-title-lettering/references/handwriting-stability.md) · [五种排法](skills/cinematic-titl",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-11-29T08:09:13.750352"
+  },
+  {
+    "basic_info": {
+      "name": "supermimic",
+      "full_name": "HybridRobotics/supermimic",
+      "owner": "HybridRobotics",
+      "description": "Humanoid whole-body motion tracking with one differentiable world model.",
+      "url": "https://github.com/HybridRobotics/supermimic",
+      "clone_url": "https://github.com/HybridRobotics/supermimic.git",
+      "ssh_url": "git@github.com:HybridRobotics/supermimic.git",
+      "homepage": "https://supermimic.github.io",
+      "created_at": "2026-11-10T10:46:56Z",
+      "updated_at": "2026-11-29T06:59:51Z",
+      "pushed_at": "2026-11-21T09:53:00Z"
+    },
+    "stats": {
+      "stars": 2120,
+      "forks": 178,
+      "watchers": 2120,
+      "open_issues": 29,
+      "size": 891
+    },
+    "tech_info": {
+      "language": "Python",
+      "languages": {
+        "Python": 337323
+      },
+      "license": "Apache License 2.0",
+      "topics": []
+    },
+    "content": {
+      "readme": "# SuperMimic\n\n[Project page](https://supermimic.github.io) | [Paper](https://arxiv.org/abs/2610.28480)\n\nSuperMimic trains a humanoid whole-body motion tracker with one differentiable world model, built on [mjlab](https://github.com/mujocolab/mjlab).\n\n## Setup\n\nInstall [uv](https://docs.astral.sh/uv/):\n\n```bash\ncurl -LsSf https://astral.sh/uv/install.sh | sh\n```\n\nClone both repos as siblings:\n\n```bash\nmkdir supermimic_ws && cd supermimic_ws\ngit clone git@github.com:HybridRobotics/supermimic.git\ngit clone git@github.com:HybridRobotics/mjlab_research.git\ncd supermimic\n```\n\n## Usage\n\nAvailable task IDs:\n\n- `SuperMimic-GenCoord-G1` — generalized coordinates representation\n- `SuperMimic-MaxCoord-G1` — maximal coordinates representation\n\nTrain a world model and policy:\n\n```bash\nCUDA_VISIBLE_DEVICES=<GPU_ID> uv run src/supermimic/scripts/train.py \\\n  <TASK_ID> --runner.run_name <description>\n```\n\nPlay back a trained model:\n\n```bash\nuv run src/supermimic/scripts/play.py \\\n  <TASK_ID> --wandb-path <RUN_PATH>\n```\n\n## Acknowledgements\n\nSuperMimic contains code inspired by these projects:\n\n- [ControlVAE](https://github.com/heyuanYao-pku/Control-VAE) (BSD-3-Clause)\n- [robotic_world_model](https://github.com/leggedrobotics/robotic_world_model) (Apache-2.0)\n- [DreamerV3](https://github.com/danijar/dreamerv3) (MIT)\n\n## License\n\nCopyright 2026 The SuperMimic Authors.\n\nReleased under the [Apache License 2.0](LICENSE).\n",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-11-29T08:09:14.979921"
+  },
+  {
+    "basic_info": {
+      "name": "google-pro-helper",
+      "full_name": "mmdoctor/google-pro-helper",
+      "owner": "mmdoctor",
+      "description": null,
+      "url": "https://github.com/mmdoctor/google-pro-helper",
+      "clone_url": "https://github.com/mmdoctor/google-pro-helper.git",
+      "ssh_url": "git@github.com:mmdoctor/google-pro-helper.git",
+      "homepage": null,
+      "created_at": "2026-11-05T04:52:28Z",
+      "updated_at": "2026-11-29T07:48:36Z",
+      "pushed_at": "2026-11-05T09:41:40Z"
+    },
+    "stats": {
+      "stars": 2106,
+      "forks": 679,
+      "watchers": 2106,
+      "open_issues": 6,
+      "size": 94
+    },
+    "tech_info": {
+      "language": "Python",
+      "languages": {
+        "Python": 131673,
+        "HTML": 71483,
+        "JavaScript": 14149,
+        "Batchfile": 1128
+      },
+      "license": null,
+      "topics": []
+    },
+    "content": {
+      "readme": "# Google Pro Helper\n\n本仓库收录两个独立版本：浏览器扩展版与批量版，分别保留各自的目录结构和原有代码。\n\n| 版本 | 目录 | 简介 |\n| --- | --- | --- |\n| 浏览器扩展版 | [extension](./extension/) | 在浏览器中使用的扩展项目，包含扩展清单、弹窗页面、脚本与图标。 |\n| 批量版 | [batch](./batch/) | 用于批量账号任务管理的本地控制台项目，包含网页界面、后端、启动脚本与测试。 |\n\n## 目录结构\n\n```text\ngoogle-pro-helper/\n├── extension/   # 浏览器扩展版\n├── batch/       # 批量版\n├── .gitignore\n└── README.md\n```\n\n## 浏览器扩展版\n\n\nLinuxdo原帖在此:\n\n[https://linux.do/t/topic/3123997](https://linux.do/t/topic/3123997)\n\n\n（💰 免费激活 Google AI Pro 12 / 24 个月」| offer token 注入）\n\n\n（我本人大部分号是用的是注册机批量搞的，原理都一样，总共整了七个目前都活过了半个月，不过被这么大批量薅，估计也活不久了）\n\n> **在此提示，不要用大号！！！！**\n\n### **1.在chrome浏览器上点击\"加载未打包的拓展程序\"，注意打开开发者模式**\n\n![image](https://i0.hdslb.com/bfs/new_dyn/f6ecc1314583543aedb82bf0d950213e3747579686817540.png@1192w.webp)\n\n### **2.然后打开 one.google.com/plans，按照拓展里步骤，先开12月的，注意正上方的绿色提示，和右下角的提示**\n\n![image](https://i0.hdslb.com/bfs/new_dyn/5de4698ae0cd2a371a1ecb3e6727a8823747579686817540.png@1130w_1760h.webp)\n\n![image](https://i0.hdslb.com/bfs/new_dyn/33147e398928380c614b5ae85bd50a903747579686817540.png@1192w.webp)\n\n![image](https://i0.hdslb.com/bfs/new_dyn/2544ad49e1db82fb90999fe3355e6fbd3747579686817540.png@92h.webp)\n\n### **3.然后选择pro套餐，进行绑卡（需要卡里有至少1u验证，u卡基本都行，测试卡：starryblu/maya/bybit/mexc/招行master/中行2233master/bitEU/wise/savo卡全都可以）付款前一定要看清，第一个步骤首月必定是0元的**\n\n> PS：这里需要说明如果是已经给了折扣的情况，如下图，付款时有极大概率需要付款首月的youtube会员，小心别被反薅，正常显示的都是在下个月才收费\n\n![image](https://i0.hdslb.com/bfs/new_dyn/b24d7dc8773238dce8883de6ac8fb5a13747579686817540.png@1192w.webp)\n\n![image](https://i0.hdslb.com/bfs/new_dyn/9b5d510ce927dc364d468eb82cc7182e3747579686817540.png@1046w_1590h.webp)\n\n### **4.然后如果不再出订购页面的话，不要着急，也不要取消订阅（其实取消了也无所谓）。**\n\n先把拓展切换到六个月，再重新进入页面，接着点击切换到年付\n\n就会再次出现订购页面，这里会出现2028.5.5付款（示例日期），不要担心，这个其实还是免费的，到2028.5.5才会付款；同样的方法再次操作，切换下一个6个月，就能实现2年pro会员了\n\n![image](https://i0.hdslb.com/bfs/new_dyn/59a750f80e575523398a3cee77f0ae343747579686817540.png@1192w.webp)\n\n> ps：\n>\n> 最后一定注意取消订阅，不要被反薅，因为附带有一个每月的youtube会员需要付费，不取消的话下个月就会被反薅\n\n![image](https://i0.hdslb.com/bfs/new_dyn/c65340f450d8c110abd88de7f0faa99c3747579686817540.png@1192w.webp)\n\n**L站佬友补充：**\n\n> Fy6666:\n>\n> YouTube Premium Individual Add On无法使用。您可以单独订阅此套装中的其他商品。提示这样子怎么办呢？查了，是YouTube那个会员资格只有美国、加拿大、巴西、法国、德国、日本哦，这6个国家可以\n\n> aikavvak12una:\n>\n> 账号地区不对可以直接先添加美国的付款方式就再订阅就行了\n>\n> 我的一个小号条款地区甚至是中国 🤣\n\n更改play商店支付方式即可，和谷歌账号属地无关\n\n\n## 批量版\n\n**Google AI Pro (5 TB) 零成本两年 (US$0.00 -> 24个月) 全自动控制台**\n\n> 以上述“零成本两年”为项目目标，不代表已验证的订阅结果。原说明中的“全程 0 扣费”不能作为保证，实际费用和权益以结账页面及上游结果为准。\n\n### 一、运行环境要求\n1. Windows 10 / 11 系统\n2. 已安装 Google Chrome 浏览器（默认路径即可）\n3. 已安装 Python 3.10 或更高版本（安装时勾选 Add Python to PATH）\n4. 网络环境：本机开启美区（US）代理，或在控制台左侧填写代理模板\n\n### 二、快速启动步骤\n1. 首次使用请双击运行：【1_首次运行_安装依赖并启动.bat】\n2. 之后日常使用直接双击：【2_启动控制台.bat】\n3. 浏览器会自动打开控制台页面：http://127.0.0.1:8765\n\n### 三、自定义填写支付卡 & 跑号说明\n#### 1. 填写支付卡（必填）：\n   - 在网页左侧【全局配置与内联免税绑卡】区域，填入你自己的 Visa 或 Mastercard 外币卡：\n     * 卡号（16位数字）\n     * 有效期（月 / 年，如 08 / 29）\n     * 安全码（3位 CVC）\n     * 持卡人英文姓名\n     * 免税邮编默认已填好 97201（美国俄勒冈免税州），无需修改\n   - 填写后点击【💾 保存配置】。\n   - 注：脚本内置严格 0 元消费保护，仅在结账弹窗确认为 US$0.00 时才会点击订阅，全程 0 扣费。\n\n#### 2. 批量导入 Google 账号：\n   - 在网页右侧【批量放号导入区】粘贴账号（每行一个），支持以下任意格式：\n     * 邮箱----密码----辅助邮箱\n     * 邮箱----密码----辅助邮箱----2FA密钥\n     * 邮箱----密码----2FA密钥\n   - 点击【➕ 一键导入账号列表】。\n\n#### 3. 开始全自动执行：\n   - 点击单个账号右侧的【▶ 执行】或顶部的【▶ 批量全自动执行】。\n   - 脚本会自动完成：\n     - Step 1: 自动登录 Google 并通过辅助邮箱 / 2FA 验证\n     - Step 2: 内联免税绑卡 + 首层 12 个月免费包 (US$0.00)\n     - Step 3: 叠加二层 6 个月免费包 (US$0.00 -> 18个月)\n     - Step 4: 叠加三层 6 个月免费包 (US$0.00 -> 24个月封顶)\n     - Step 5: 自动前往 Google Play 取消自动续订，锁死 2 年到期权益并截图验真\n\n### 四、隔离与敏感数据\n\n- 浏览器扩展版位于 `extension/`，批量版位于 `batch/`，两者分目录存放。批量版原启动脚本使用当前 Python 环境安装依赖，未提供独立虚拟环境，不能宣称依赖完全隔离。\n- 批量版按账号使用独立浏览器配置目录，但这不等于虚拟机或安全沙箱。\n- 账号密码、2FA 密钥、支付卡信息和浏览器登录数据属于敏感信息；本地配置、浏览器配置目录、截图、日志及缓存不应提交到仓库。\n\n\n## 使用入口\n\n- **浏览器扩展版**：打开 Chrome 扩展管理页，开启开发者模式，选择“加载已解压的扩展程序”，加载 `extension` 目录。\n- **批量版**：在 Windows 下进入 `batch` 目录，首次使用运行 `1_首次运行_安装依赖并启动.bat`，之后运行 `2_启动控制台.bat`。\n\n两个版本独立使用。本次整理仅增加仓库分层和本页介绍，不修改项目源代码。\n\n本地账号与支付配置（`config*.json`）、环境变量文件、缓存和运行数据不提交到仓库；批量版的配置请在本地填写。\n",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-11-29T08:09:16.176799"
+  },
+  {
+    "basic_info": {
+      "name": "homelab-diagram",
+      "full_name": "Goblinmine/homelab-diagram",
+      "owner": "Goblinmine",
+      "description": "Renders an r/homelab-style network diagram from a YAML inventory (Python → SVG/PNG). Written with Claude.",
+      "url": "https://github.com/Goblinmine/homelab-diagram",
+      "clone_url": "https://github.com/Goblinmine/homelab-diagram.git",
+      "ssh_url": "git@github.com:Goblinmine/homelab-diagram.git",
+      "homepage": null,
+      "created_at": "2026-11-07T12:45:46Z",
+      "updated_at": "2026-11-29T05:58:44Z",
+      "pushed_at": "2026-11-14T18:51:16Z"
+    },
+    "stats": {
+      "stars": 2103,
+      "forks": 182,
+      "watchers": 2103,
+      "open_issues": 5,
+      "size": 1892
+    },
+    "tech_info": {
+      "language": "Python",
+      "languages": {
+        "Python": 47495
+      },
+      "license": "MIT License",
+      "topics": []
+    },
+    "content": {
+      "readme": "# homelab-diagram\n\nThe script behind the network diagram of my homelab that I posted on r/homelab. It turns a YAML file describing the lab into a big SVG/PNG diagram in the style of the diagrams you see on r/homelab.\n\n![Example output](docs/example.png)\n\n> [!IMPORTANT]\n> **This is not a general tool.** The *content* comes from `inventory.yaml`, but the *layout* (where every box, port and cable goes) is hand-placed in `build.py` for exactly my network. If you want to use it for yours, expect to move coordinates around in the code. Think of it as a starting point, not a finished product.\n\n> [!NOTE]\n> **The code was written by AI.** I built this together with Claude (Anthropic) in Claude Code. I described what I wanted and gave feedback on every render, Claude wrote and changed the code. A few example prompts are at the end of this README.\n\n## What it shows\n\n- the path from the internet through the ISP router (with its real ports) and the firewall to the core switch\n- every switch port with the VLANs on it (tall bar = untagged, short bars = tagged)\n- cables whose **line width is the negotiated link speed** (10G / 2.5G / 1G / 100M), trunks drawn as a white cable with a dark core\n- the devices with name, type, model, IP · hostname and OS\n- the Proxmox host with its hardware, the VMs/CTs outside the DMZ, the TrueNAS pools (disks, vdevs, usage) and every DMZ container with its CT ID, IP and hostname\n- containers that run several apps as one card with a row per app\n- what's open to the internet, a legend, the networks table and a small \"media pipeline\" explainer\n\n## How it works\n\n- `inventory.yaml` holds everything the picture shows: VLANs, devices, switch ports, port forwards, hardware, containers, pools.\n- `build.py` draws the diagram as SVG with hand-placed coordinates, embeds the icons and converts it to PNG with `rsvg-convert`. Text widths for a few labels are measured with Pillow from the real font, so tabs and badges fit their text.\n- **Redaction:** by default the real domain is replaced with `redacted.com` and SSIDs get generic names, so the PNG can be posted publicly. `python3 build.py --unredacted` renders a private version with the real values from `inventory.yaml`.\n\n## Requirements\n\n- Python 3.11+ with **PyYAML** and **Pillow** (Pillow is optional, but makes label widths exact). Both are declared in `pyproject.toml`, so [uv](https://docs.astral.sh/uv/) installs them for you — see below.\n- **rsvg-convert** (librsvg) for the PNG\n- the fonts **Fira Sans** and **Fira Code** installed (found via fontconfig)\n\nOn Arch/CachyOS: `pacman -S python-yaml python-pillow librsvg ttf-fira-sans ttf-fira-code`\nOn Debian/Ubuntu: `apt install python3-yaml python3-pil librsvg2-bin fonts-firacode` plus Fira Sans\nOn macOS: `brew install librsvg`, then install the Fira fonts from [mozilla/Fira](https://github.com/mozilla/Fira) (e.g. `brew install --cask font-fira-code font-fira-sans`, if your Homebrew has them).\n\n## Usage\n\nWith [uv](https://docs.astral.sh/uv/) (creates `.venv` and installs the pinned dependencies from `uv.lock`):\n\n```bash\nuv sync                         # once: create .venv, install PyYAML + Pillow\nuv run fetch_icons.py           # downloads the service icons into icons/ (once)\nuv run build.py                 # → out/homelab.svg + out/homelab.png (redacted)\nuv run build.py --unredacted    # → out/homelab-unredacted.svg + .png\n```\n\nOr with a plain Python install of PyYAML:\n\n```bash\npython3 fetch_icons.py          # downloads the service icons into icons/ (once)\npython3 build.py                # → out/homelab.svg + out/homelab.png (redacted)\npython3 build.py --unredacted   # → out/homelab-unredacted.svg + .png\n```\n\nThe service icons are **not** in this repo, `fetch_icons.py` downloads them from [homarr-labs/dashboard-icons](https://github.com/homarr-labs/dashboard-icons). Only my own small glyphs (`icons/glyph-*.svg`: CPU, RAM, SSD, …) are included.\n\n## Making it your own\n\n1. Change `inventory.yaml` to your network. Texts, IPs, ports, VLAN colors and the container groups come from there.\n2. Look at the render. Things that don't fit are layout: the top part (cloud, ISP router, firewall, switch, device row) and the column split inside the server card are coordinates in `build.py` (search for `fy, fh`, `ox, oy`, `bx, by`, `DY`, `MAD = …`).\n3. New icons: drop an SVG into `icons/` and use its file name in the inventory.\n\n## Using it with Claude Code\n\nThe repo contains a [`CLAUDE.md`](CLAUDE.md) with everything an AI agent needs to adapt it to your lab: how the code is structured, which parts of the layout are hardcoded, the questions to ask about your network, the render-and-check loop, and the design rules this diagram follows.\n\nClone the repo, open it with [Claude Code](https://claude.com/claude-code) and say something like *\"help me make this diagram for my homelab\"*. It will interview you about your network (or read your docs if you have some), rewrite `inventory.yaml`, adapt `build.py` and iterate on the render ",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-11-29T08:09:17.378414"
+  },
+  {
+    "basic_info": {
+      "name": "Xbox2Windows",
+      "full_name": "R0Y00/Xbox2Windows",
+      "owner": "R0Y00",
+      "description": "Static recompilation research for Xbox Series X|S software on x64 Windows, with source-built CPU and GPU tests. Full-game startup is unverified.",
+      "url": "https://github.com/R0Y00/Xbox2Windows",
+      "clone_url": "https://github.com/R0Y00/Xbox2Windows.git",
+      "ssh_url": "git@github.com:R0Y00/Xbox2Windows.git",
+      "homepage": null,
+      "created_at": "2026-11-20T17:43:52Z",
+      "updated_at": "2026-11-29T07:47:24Z",
+      "pushed_at": "2026-11-29T08:07:48Z"
+    },
+    "stats": {
+      "stars": 2063,
+      "forks": 249,
+      "watchers": 2063,
+      "open_issues": 273,
+      "size": 78327
+    },
+    "tech_info": {
+      "language": "Python",
+      "languages": {
+        "Python": 20866736,
+        "C++": 9518761,
+        "Assembly": 1249965,
+        "CMake": 1086888,
+        "C": 106068,
+        "HLSL": 83986,
+        "PowerShell": 40587,
+        "Shell": 14971,
+        "Zig": 4549
+      },
+      "license": "MIT License",
+      "topics": [
+        "d3d12",
+        "directx-raytracing",
+        "scarlett",
+        "static-recompilation",
+        "windows",
+        "xbox",
+        "xbox-series-x"
+      ]
+    },
+    "content": {
+      "readme": "# Xbox2Windows\n\n**[Join the Xbox2Windows Dev Discord](https://discord.gg/DMcmNtpd6R)** · [Project status](#current-results-and-open-work) · [Get involved](#community-and-contributions) · [Build on Windows](#first-build) · [Choose an experiment](#choose-an-experiment) · [Coverage chart](#instruction-coverage) · [Run the GPU check](#run-the-gpu-check)\n\nXbox2Windows researches static recompilation from Xbox Series X|S (Scarlett) to x64 Windows. It translates selected x64 machine code into C++ and selected gfx1013 shaders into desktop DXIL. You can run the public tests without a game installation.\n\n> **Startup.** On an RTX 4060 Laptop, a modified diagnostic EXE with automatic assertion continuation played the intro, displayed readable setup text and reached loading. Startup of the original EXE, main-menu navigation and gameplay remain unverified. [Progress and current blockers #870](https://github.com/R0Y00/Xbox2Windows/issues/870) · [RX 9070 XT report](https://github.com/R0Y00/Xbox2Windows/pull/1135) · [GPU tasks #874](https://github.com/R0Y00/Xbox2Windows/issues/874)\n>\n> **Static recompilation.** A source-built EXE reads two compressed BC7 texture pages and draws them. Native Windows, mapped PE and AOT builds produced identical pixels on RTX 4060 Laptop and WARP. [Archive-to-draw test #1331](https://github.com/R0Y00/Xbox2Windows/pull/1331)\n>\n> **Shader compilation.** The full-package scan found a DXIL compilation route for 26,500 of 26,503 shader records.\n\n## Community and contributions\n\n- **Follow the project or ask a question.** Start in `#start-here` on Discord. Read `#announcements` for verified progress or ask in `#general`. Everyone is welcome to follow along. For a build problem that others may hit, post the commit, command and error in [Development Q&A](https://github.com/R0Y00/Xbox2Windows/discussions/categories/development-q-a).\n- **Test your GPU without building.** Run the [standalone Windows GPU check](#run-the-gpu-check) and post the generated report in [issue #1](https://github.com/R0Y00/Xbox2Windows/issues/1). Failures and capability skips are welcome.\n- **Contribute code or review a change.** Pick a [good first issue](https://github.com/R0Y00/Xbox2Windows/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) or a [task tagged help wanted](https://github.com/R0Y00/Xbox2Windows/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22). Check existing claims and [open PRs](https://github.com/R0Y00/Xbox2Windows/pulls), then say what you plan to test on the issue. The [contribution guide](CONTRIBUTING.md) covers patches, reproducible reports and reviews.\n\nUse `#dev-coordination` on Discord to find a reviewer and `#windows-testing` to arrange a test run. Record claims, test evidence, review conclusions and decisions on the corresponding GitHub issue or PR. Keep game files, dumps, distribution links and private logs local.\n\n[New contributor guide](https://github.com/R0Y00/Xbox2Windows/discussions/75) · [Report a bug or propose research](https://github.com/R0Y00/Xbox2Windows/issues/new/choose) · [Code of conduct](CODE_OF_CONDUCT.md) · [Private security reports](SECURITY.md)\n\n## Current results and open work\n\n| What runs | What was compared |\n|---|---|\n| **x64 programs from PE entry** | A two-record archive reader runs with blast 1.3 decompression under Windows, the PE mapper and the recompiled build. The three agree on output bytes, callback order, completed records, allocations, releases and exit status, including truncation and a refused output window. [Reproduce the archive comparison](docs/experiments.md#recompiling-the-blast-decoder) |\n| **Raster draw from PE entry** | The shim-startup EXE reuses one D3D12 texture across three 64×64 draws, including a partial compute update and a pipeline change. Native, mapped and recompiled runs match all 16,384 RGBA bytes per frame. A skipped update is detected at the first stale pixel. A second fixture uploads an 8x8 RGBA8 and a mode-6 BC7 texture from the CPU and samples them through a vertex-buffer quad, byte-exact across the three runners, with half-texel-UV and corrupted-upload negative controls. [Reproduce the draw comparison](docs/experiments.md#exe-startup-through-the-desktop-runtime-shims) |\n| **Two shadow submissions from PE entry** | A source-built EXE creates its device through the Xbox shim, chooses each shadow-map slot, and submits and waits for each frame through the fixture provider. Native, mapped and AOT runs compare both color and depth frames. A rejected second submission preserves the first frame and releases the four tracked surfaces and device. [Run the two-frame comparison](docs/experiments.md#two-shadow-frames-from-the-exe-entry) |\n| **Pixel shaders** | At `c849f7a`, 851 of 12,101 PS records compiled, built D3D12 pipelines and matched controlled output on RTX 4060 Laptop and WARP. A two-mip draw verifies explicit LOD 0. A separate probe follows a constant-buffer read shared by 529 blocked records. Swapping buffers changes all 1,",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-11-29T08:09:18.611879"
+  },
+  {
+    "basic_info": {
+      "name": "PeakCut",
+      "full_name": "haziqahmedqasmi/PeakCut",
+      "owner": "haziqahmedqasmi",
+      "description": "AI clipping for long videos and live streams. Self-hosted, bring your own AI key.",
+      "url": "https://github.com/haziqahmedqasmi/PeakCut",
+      "clone_url": "https://github.com/haziqahmedqasmi/PeakCut.git",
+      "ssh_url": "git@github.com:haziqahmedqasmi/PeakCut.git",
+      "homepage": null,
+      "created_at": "2026-11-14T07:38:20Z",
+      "updated_at": "2026-11-29T07:52:49Z",
+      "pushed_at": "2026-11-26T17:45:07Z"
+    },
+    "stats": {
+      "stars": 2030,
+      "forks": 610,
+      "watchers": 2030,
+      "open_issues": 73,
+      "size": 2616
+    },
+    "tech_info": {
+      "language": "Python",
+      "languages": {
+        "Python": 1294643,
+        "HTML": 780087,
+        "JavaScript": 35665,
+        "Dockerfile": 2560
+      },
+      "license": "MIT License",
+      "topics": []
+    },
+    "content": {
+      "readme": "# PeakCut\n\nTurn long videos and live streams into captioned vertical clips, ready to post. Free and open source: run it on\nyour own computer or server, with your own AI key.\n\nPaste a YouTube, Twitch or Kick link (or upload a file) and PeakCut finds the moments worth clipping, cuts them to\n9:16, adds word-by-word captions and a hook, and can post them to your connected accounts. It can also record a\ncreator's live stream and clip the highlights while the stream is still running.\n\n## What it does\n\n- **Clips from any video.** Transcribes the audio, asks an AI which moments would hold a stranger's attention, and\n  renders each one with captions in one of three styles.\n- **Live clipping.** Records a stream into a rolling buffer and clips as it happens, using loudness, chat activity\n  and the transcript.\n- **Workspaces per creator.** Channels, clip settings, posting rules and an activity log for each creator you clip.\n- **Posting.** Connect YouTube, Instagram and TikTok in one click, then queue or auto-post finished clips, with\n  spacing and daily caps (see [DEPLOY.md](DEPLOY.md#connecting-youtube-instagram-and-tiktok) for the one-time setup).\n- **No sign-in on your own computer.** It opens straight into the dashboard. On a shared server, switch accounts on\n  (`PEAKCUT_ACCOUNTS=1`) for email or Google sign-in and an admin dashboard.\n- **Your own AI.** Gemini, OpenAI, Grok, Groq, OpenRouter, Claude, a local model through Ollama, or anything that\n  speaks the OpenAI chat format. A working AI key is needed: without one, no clips are made.\n\n## Quick start\n\nYou need Python 3.10 or newer and `ffmpeg`. On Windows: `winget install Gyan.FFmpeg`. On a Mac: `brew install ffmpeg`.\nOn Linux: `sudo apt install ffmpeg`. PeakCut finds it by itself and tells you in the dashboard if it is missing.\n\nPut PeakCut in a short folder that stays put: `C:\\peakcut` on Windows, `~/peakcut` on a Mac or Linux. Not inside a\ntemporary folder or an AI assistant's workspace: those get cleaned up, and on Windows a folder that deep stops the\nspeech model from loading (Windows can't open files whose full path is over 260 characters). If an AI assistant\ninstalls it for you, it should ask you where to put it first ([AGENTS.md](AGENTS.md) tells it to).\n\nOn Windows:\n\n```bash\ngit clone <this repository> C:\\peakcut\n```\n\n```bash\ncd C:\\peakcut\n```\n\nOn a Mac or Linux:\n\n```bash\ngit clone <this repository> ~/peakcut\n```\n\n```bash\ncd ~/peakcut\n```\n\n```bash\npip install -r requirements.txt\n```\n\nStart the server:\n\n```bash\npython -m studio.server\n```\n\nThe first start downloads the speech model by itself (about 480 MB, once).\n\nOpen http://127.0.0.1:8765. There is no sign-in: it opens straight into the dashboard. Open the **AI** page (the AI card at the bottom of the sidebar), choose\nyour AI service, paste your key and press **Save and test** (see [Choose your AI](#choose-your-ai)).\n\n## Choose your AI\n\nPeakCut needs a chat model that can return JSON. The easy way is in the dashboard: the **AI** page. Pick the\nservice, paste your key, press **Find models** to choose from the service's own list, then **Save and test**. The\nkey is kept in the data folder on your machine and is never shown again.\n\nIf you prefer a file (or run a server), the same three things can go in `.env`. What is saved in the dashboard wins:\n\n```ini\nPEAKCUT_AI_PROVIDER=gemini\nPEAKCUT_AI_MODELS=gemini-2.5-flash\nPEAKCUT_AI_KEY=your-key-here\n```\n\n| `PEAKCUT_AI_PROVIDER` | Service | Where to get a key |\n|---|---|---|\n| `gemini` | Google Gemini | https://aistudio.google.com/apikey |\n| `openai` | OpenAI | https://platform.openai.com/api-keys |\n| `xai` | Grok (xAI) | https://console.x.ai |\n| `groq` | Groq | https://console.groq.com/keys |\n| `openrouter` | OpenRouter (many models, one key) | https://openrouter.ai/keys |\n| `anthropic` | Claude | https://console.anthropic.com |\n| `deepseek` | DeepSeek | https://platform.deepseek.com/api_keys |\n| `mistral` | Mistral | https://console.mistral.ai/api-keys |\n| `together`, `fireworks`, `cerebras`, `nvidia` | Hosted open models | each service's own site |\n| `moonshot`, `qwen` | Kimi, Qwen | each service's own site |\n| `lmstudio` | A model on your own machine, no key | https://lmstudio.ai |\n| `ollama` | A model on your own machine, no key | https://ollama.com |\n| `custom` | Any OpenAI-compatible address: also set `PEAKCUT_AI_BASE_URL` | |\n\n- `PEAKCUT_AI_MODELS` is the model id exactly as the service names it. Model names change often, so check the\n  service's current list. Several ids separated by commas are tried in order, which gives you a fallback.\n- A fast, inexpensive model is the right choice. A one-hour video is read in about four requests.\n- You pay the AI service directly for what you use. The **AI usage** page in the app shows how many requests and\n  tokens each video took.\n- Speech to text does not use the AI service. It runs on your own machine, so audio never leaves it.\n\n### Videos in Arabic\n\nPeakCut hears English by default. To clip videos in Arabic, add",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-11-29T08:09:19.844361"
+  },
+  {
+    "basic_info": {
+      "name": "muse-protocol",
+      "full_name": "duwqijlk/muse-protocol",
+      "owner": "duwqijlk",
+      "description": "muse.ai 注册与邀请码兑换协议研究（纯 HTTP Python 实现）",
+      "url": "https://github.com/duwqijlk/muse-protocol",
+      "clone_url": "https://github.com/duwqijlk/muse-protocol.git",
+      "ssh_url": "git@github.com:duwqijlk/muse-protocol.git",
+      "homepage": null,
+      "created_at": "2026-11-14T01:24:58Z",
+      "updated_at": "2026-11-29T05:50:02Z",
+      "pushed_at": "2026-11-23T07:36:07Z"
+    },
+    "stats": {
+      "stars": 1872,
+      "forks": 703,
+      "watchers": 1872,
+      "open_issues": 5,
+      "size": 27
+    },
+    "tech_info": {
+      "language": "Python",
+      "languages": {
+        "Python": 76245
+      },
+      "license": "Other",
+      "topics": []
+    },
+    "content": {
+      "readme": "# muse.ai 注册 / 邀请码兑换 协议分析\n\n羊毛交流群 交流群 t.me/muihbb\n\n补充一下，记得用JP 节点， JP 不需要绑卡，直接过\n\n纯 HTTP 实现 muse.ai 的注册与邀请码兑换流程，不依赖浏览器。本文记录的是通过抓包逐字段比对得出的协议细节。\n\n## 快速开始\n\n```bash\npip install -r requirements.txt\ncp config.example.json config.json   # 填入邮箱与可选代理\npython example_register.py\n```\n\n## 目录结构\n\n```\nmusepy/\n  client.py    注册 + 兑换的完整协议客户端\n  runner.py    多账号批量调度（sticky 代理 / 预算 / 停止语义）\n  otp.py       验证码轮询（幂等：只取 send 之后的最新码）\n  falco.py     行为埋点上报（可选）\n  caa.py       注册漏斗事件上报（可选）\nexample_register.py        单账号端到端示例\nexample_batch.py           多账号批量示例\nconfig.example.json        配置模板\ntest_onboarding_smoke.py   离线冒烟（披露解析纯函数）\ntest_runner_smoke.py       离线冒烟（批量调度，mock 网络）\n```\n\n## 协议流程\n\n```\nGET  /                                   拿初始 cookie\nPOST /api/auth/native/restart            → 201 {csrf_token}\nPOST /api/auth/native/send-otp           → 201\nPOST /api/auth/native/confirm-otp        → 200 {registration_state:\"completion_required\",\n                                               tos:{content_version}}（动态 TOS 版本）\nPOST /api/auth/native/register-completion→ 200 {auth_meta_session:{frl_access_token, frl_account_id}}\nPOST auth.meta.com/hatch/session/bootstrap/ → 302…→ muse.ai 200 HTML（会话引导，必须）\n     └ 从 muse.ai 文档解析动态披露 disclosure_text/disclosure_version 与状态门\n       （resolvedDestination/isGeoGated/waitlist → 地区受限）\nPOST /api/hatch/accept-tos               → 200（单次调用；正文用服务端动态披露，非硬编码）\nGET  /api/hatch/invite                   → 200 表示账号有效\nPOST /api/hatch/vm/wake                  → 200（必须，否则兑换误报 invalid；\n                                             wake_trigger=mount + open_id + away_ms=0）\nPOST /api/hatch/stateful-sharing         → 200\nPOST /api/hatch/invite-code/redeem       → 200 {redemptionStatus:\"redeemed\"}\nPOST /api/hatch/invite                   → 200 {code}（取回自己的码，不等于页面刮开 reveal）\n```\n\n## 几个容易踩的坑\n\n### 1. `confirm-otp` 必须带 `supports_muse_link_transparency: true`\n\n```json\n{\"otp_code\":\"123456\",\"remember_device\":true,\"supports_muse_link_transparency\":true}\n```\n\n### 2. `register-completion` 的姓名字段语义\n\n```json\n{\n  \"date_of_birth\": \"1993-11-14\",\n  \"first_name\": \"三郎\",     // 名（given name）\n  \"last_name\": \"近藤\",      // 姓（family name）\n  \"tos_content_version\": \"ntm_create_account:default_v1_meta_account_v3+docs_v2\",\n  \"remember_device\": true\n}\n```\n\n`first_name` 是名、`last_name` 是姓，与直觉相反。生日早于约 18 年前会返回 403——同一会话同一份姓名，只把生日从 2013 改成 1993 就能从 403 变 200。\n\n### 3. `restart` 的 body 不是空对象\n\n```json\n{\"resume\": false}\n```\n\n### 4. `accept-tos` 是会话激活开关，且必须先引导会话\n\n注册完成后**必须先走 `POST auth.meta.com/hatch/session/bootstrap/`**（form 表单只带\n`frl_access_token`，手动跟随 302/301/303 跳转落到 muse.ai 200 文档），否则后续\nhatch 接口一律 403。引导落地的 muse.ai 文档里带有 Next Flight 序列化的动态披露\n（`disclosureText` / `disclosureVersion`，当前实测版本为 `HATCH_ROW_v0`），`accept-tos`\n的正文必须用服务端返回的这份动态文案（**不是**硬编码常量），`Referer` 用披露页\nURL；单次调用即可，不重试，403 时把响应体前 200 字符带出来便于诊断。\n\n引导后若服务端判定 `resolvedDestination == \"waitlist\"` 或 `isGeoGated == true`，\n属于**地区受限**：注册已完成、账号保留，但未证明已加入名单。\n\n### 5. `vm/wake` 缺失会让兑换误报\n\n不调 `vm/wake` 直接兑换，即使是有效码也会返回：\n\n```json\n{\"success\":false,\"reason\":\"invalid\",\"detail\":\"この招待コードは存在しません\"}\n```\n\n需要先从已登录页面提取 `vmId`：\n\n```python\nre.search(r'vmId[\\\\\"]*:[\\\\\"]*([0-9a-fA-F-]{36})', html)\n```\n\n`wake` 的 body 实测为：`wake_trigger: \"mount\"`（首连）、`open_id`（新 uuid）、\n`away_ms: 0`，而不是早期的 `resume`。\n\n### 6. 兑换失败原因的含义\n\n| reason | 含义 |\n|---|---|\n| `redeemed` | 成功 |\n| `already_redeemed` | 本账号已经兑换过一个码 |\n| `used_up` | 该码达到 30 次使用上限 |\n| `invalid` | 码不存在，或没调 `vm/wake` |\n\n## Cookie\n\n注册成功后 `hatch_sess` 由 `register-completion` 的响应头下发（约 886 字符），这是后续所有 hatch 接口的凭证。`hatch_vml` 在注册阶段一直是被清空状态（`Max-Age=0`），不属于必需项。\n\n## 多账号批量（musepy/runner.py）\n\n```bash\npython example_batch.py [count]\n```\n\n`config.json` 里的批量字段：\n\n| 字段 | 说明 |\n|---|---|\n| `otp_file` | 邮箱清单，每行 `email----otp源URL`（otp 源返回 `[{\"otp\",\"time\"},...]` JSON） |\n| `proxy_file` | sticky 代理池，每行 `host:port:user:pass`（或 `host:port`） |\n| `codes_file` | 可选，待兑换邀请码池，每行一个 |\n| `output_dir` / `tried_file` | 每账号结果 JSON 目录 / 已尝试邮箱清单 |\n| `workers` / `max_per_ip` | worker 数（默认 5）/ 每条代理的验证成功上限（默认 6） |\n| `resolve_ip` | 是否通过 ipify 解析出口 IP（默认 true） |\n| `send_caa` | 批量模式下是否上报注册漏斗埋点 |\n\n调度语义（与本地实现一致，不承诺任何绕过行为）：\n\n- **worker 独占 sticky 代理**：一条代理行同一时刻只归一个 worker（claim/release），\n  不抢他人的行；代理池耗尽才共享并打日志。\n- **max_per_ip 按验证成功数计**：达到上限释放当前行并换另一行，原行本轮避开。\n- **pre-send 传输失败重试**：`bootstrap`/`restart` 等**未发出 OTP 前**的网络失败，\n  释放当前代理并**同邮箱换代理重试，上限 3 次**，不消耗新邮箱；仍失败标记 tried。\n- **业务拒绝 / pending / 已发 OTP 后的失败：整批停止**——不换行、不重试、不补号。\n- **region_waitlist**：账号已注册但地区受限——记录 `registered_waitlist`、账号保留，\n  整批停止。\n- **预算 = 领取的不同邮箱数**：失败不补号；结束打印 batch_summary JSON\n  （queued/started/remaining/ok/pending/server_rejected/transport_error/failed/\n  ip_switches/stopped/stop_reason）。\n\n每账号结果写入 `output_dir/<email>.json`，字段：`email/status/stage/registered/\nown_code/own_code_status/reveal_status/is_revealed/ip/last_error`。\n`frl_access_token` 与 `hatch_sess` 仅在内存中使用，**不落盘**。\n\nOTP 轮询幂等：每次 `send_otp` 前记录开始时间，`musepy/otp.py` 只取该时间之后的\n最新 6 位验证码（45 秒超时、0.6 秒间隔、单请求 15 秒超时）。\n\n## 埋点说明\n\n站点前端会上报两类遥测：\n\n- **falco**（`POST /api/falco`）—— 性能指标与业务交互事件，`machineId` 固定为 `not_set`\n- **caa-events**（`",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-11-29T08:09:21.069083"
+  },
+  {
+    "basic_info": {
+      "name": "windows-pdf-editor",
+      "full_name": "quartzdev666/windows-pdf-editor",
+      "owner": "quartzdev666",
+      "description": "Free open-source Windows PDF editor to merge, split, rotate, crop, reorder and organize PDF pages with a visual interface.",
+      "url": "https://github.com/quartzdev666/windows-pdf-editor",
+      "clone_url": "https://github.com/quartzdev666/windows-pdf-editor.git",
+      "ssh_url": "git@github.com:quartzdev666/windows-pdf-editor.git",
+      "homepage": null,
+      "created_at": "2026-11-27T15:09:07Z",
+      "updated_at": "2026-11-29T06:49:14Z",
+      "pushed_at": "2026-11-27T15:09:33Z"
+    },
+    "stats": {
+      "stars": 1773,
+      "forks": 0,
+      "watchers": 1773,
+      "open_issues": 0,
+      "size": 6447
+    },
+    "tech_info": {
+      "language": "Python",
+      "languages": {
+        "Python": 464068,
+        "Shell": 3279
+      },
+      "license": "MIT License",
+      "topics": [
+        "desktop-application",
+        "document-editor",
+        "document-management",
+        "gtk",
+        "gtk3",
+        "linux",
+        "open-source",
+        "pdf",
+        "pdf-editor",
+        "pdf-manipulation",
+        "pdf-merger",
+        "pdf-organizer",
+        "pdf-splitter",
+        "pdf-tools",
+        "python3",
+        "windows"
+      ]
+    },
+    "content": {
+      "readme": "![Windows PDF Editor & Page Organizer](assets/banner.png)\n\n<p align=\"center\">\n  <img src=\"https://img.shields.io/badge/license-MIT-green\" alt=\"MIT License\">\n  <img src=\"https://img.shields.io/badge/platform-Windows-blue\" alt=\"Windows\">\n  <img src=\"https://img.shields.io/badge/language-Python-yellow\" alt=\"Python\">\n  <img src=\"https://img.shields.io/badge/interface-GUI-purple\" alt=\"Graphical Interface\">\n  <img src=\"https://img.shields.io/badge/cost-Free-brightgreen\" alt=\"Free\">\n  <img src=\"https://img.shields.io/badge/status-Open%20Source-success\" alt=\"Open Source\">\n</p>\n\n**Windows PDF Editor & Page Organizer is a free, open-source PDF editing application for Windows that makes managing PDF documents simple.** Merge PDF files, split documents, rotate pages, crop margins, and rearrange page layouts using an intuitive visual interface — no command line or professional editing experience required.\n\n## ⬇️ Installation\n\n**Download the Windows application**\n\n1. Open the repository's [Releases](https://github.com/quartzdev666/windows-pdf-editor/releases) page.\n2. Download the latest release archive **`Windows PDF Editor & Page Organizer 4.0.4.zip`**.\n3. Extract the archive into a folder of your choice.\n4. Keep **`Windows PDF Editor & Page Organizer 4.0.4.exe`** and `libvlc.dll` together in that folder.\n5. Double-click **`Windows PDF Editor & Page Organizer 4.0.4.exe`** to launch the application.\n\n\n## ✨ Features\n\n- 📚 **Merge PDF Files** — Combine multiple PDF documents into one organized file with control over page order.\n- ✂️ **Split PDF Documents** — Separate large PDF files into smaller documents and extract the pages you need.\n- 🖱️ **Drag-and-Drop Page Reordering** — Visually rearrange PDF pages to create the exact document structure you want.\n- 🔄 **Rotate PDF Pages** — Correct portrait and landscape orientations without changing the rest of your document.\n- 📐 **Crop PDF Pages** — Remove unwanted margins and adjust page boundaries for cleaner documents.\n- 👁️ **Visual PDF Preview** — Inspect page thumbnails and document layouts before exporting your changes.\n- 📂 **Multiple Document Workflow** — Work with pages from different PDF files in one convenient workspace.\n\n## 🖼️ Overview\n\n![Features](assets/features.png)\n\n### A Simpler Way to Manage PDF Documents\n\nForget complicated professional PDF editing suites when you only need to organize pages or combine documents.\n\nThe visual workspace makes common PDF operations accessible:\n\n| Operation | What it does |\n|---|---|\n| Merge | Combine several PDF files |\n| Split | Extract pages into separate PDFs |\n| Reorder | Change the sequence of pages |\n| Rotate | Correct page orientation |\n| Crop | Adjust visible page boundaries |\n| Preview | Review the document before saving |\n\nWhether you are organizing scanned paperwork, preparing business documents, combining reports, or cleaning up study materials, the application provides practical PDF editing tools in one desktop workspace.\n\n## 🚀 Usage\n\nGetting started with PDF page management is straightforward:\n\n1. **Open PDF documents** — Load one or more PDF files into the application.\n2. **Arrange your pages** — Review the visual page thumbnails and move pages into the desired order.\n3. **Edit the layout** — Rotate individual pages, crop margins, or remove unwanted sections from your document.\n4. **Merge or split** — Combine documents or separate selected content into smaller PDF files.\n5. **Review your changes** — Check the resulting page arrangement before exporting.\n6. **Save your PDF** — Export the organized document for sharing, printing, or archiving.\n\n### Common PDF Editing Tasks\n\n- **Combining invoices:** Merge several invoice PDFs into a single document.\n- **Organizing scanned files:** Rearrange scanned pages into the correct reading order.\n- **Preparing reports:** Combine multiple reports and supporting documents.\n- **Extracting chapters:** Split lengthy PDF documents into smaller sections.\n- **Fixing orientation:** Rotate incorrectly scanned pages.\n- **Cleaning documents:** Crop excessive margins from scanned pages.\n\n## 💻 Windows PDF Management\n\nThis desktop PDF utility is designed for users who want practical document editing without a complicated workflow.\n\n**Ideal for:**\n- Students organizing lecture notes, assignments, and research papers.\n- Office workers combining contracts, invoices, and business reports.\n- Professionals preparing PDF documents for clients.\n- Home users organizing scanned paperwork and personal records.\n- Anyone looking for a free PDF merger, splitter, and page organizer.\n\n## 🔒 Security\n\nDocument privacy and software transparency matter.\n\n- **Open source:** The application source code is available for inspection and auditing.\n- **No telemetry:** The project is designed without built-in usage analytics or behavioral tracking.\n- **Local document workflow:** PDF editing and organization are performed locally rather than relying on an online conversion service.\n- **No account required:** Everyday PDF org",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-11-29T08:09:22.293923"
+  },
+  {
+    "basic_info": {
+      "name": "allo",
+      "full_name": "joshpuckett/allo",
+      "owner": "joshpuckett",
+      "description": "Allo is your friendly neighborhood typeface, free and open source",
+      "url": "https://github.com/joshpuckett/allo",
+      "clone_url": "https://github.com/joshpuckett/allo.git",
+      "ssh_url": "git@github.com:joshpuckett/allo.git",
+      "homepage": "https://allo.joshpuckett.me/",
+      "created_at": "2026-11-15T17:33:42Z",
+      "updated_at": "2026-11-29T07:41:33Z",
+      "pushed_at": "2026-11-27T22:41:45Z"
+    },
+    "stats": {
+      "stars": 1689,
+      "forks": 44,
+      "watchers": 1689,
+      "open_issues": 6,
+      "size": 72518
+    },
+    "tech_info": {
+      "language": "Python",
+      "languages": {
+        "Python": 19227,
+        "CSS": 3829
+      },
+      "license": "SIL Open Font License 1.1",
+      "topics": []
+    },
+    "content": {
+      "readme": "# Allo\n\nAllo is your friendly neighborhood typeface. It’s variable in weight and roundness, with proportions and curves\ndesigned to feel warm without being too cute and clear without being too cold. It’s a perfect companion out of the\nbox, and three variable axes and plenty of alternates let you tune its personality to exactly what you need.\n\nAllo is optimized for screens and interfaces, with an optical size that adjusts automatically between text and\ndisplay. And it’s packed with big little details: tabular figures, fractions, punctuation that lifts beside capitals,\narrows that appear when you type them, a host of alternates and symbols, as well as a true oblique in every weight.\n\n### [Type specimen at allo.joshpuckett.me →](https://allo.joshpuckett.me)\n\n<br>\n\n![Allo: the typeface, and its character set](documentation/readme-row1.png)\n![Allo: OpenType features, and interface icons and symbols](documentation/readme-row2.png)\n\n## Download\n\nGet `Allo-1.1.1.zip` from the [latest release](https://github.com/joshpuckett/allo/releases/latest):\n\n| Folder | Contents |\n|---|---|\n| `fonts/otf` | 18 static fonts, Thin to Black, each with an Oblique |\n| `fonts/variable` | `AlloVariable.ttf`: all optical sizes, weights and roundnesses |\n| `fonts/webfonts` | The same fonts as WOFF2, plus `AlloVariableFriendly.woff2` (roundness fixed at 50, about half the size) |\n\nThe static and variable fonts are separate families, **Allo** and **Allo Variable**, so both can be installed.\n\n## Web\n\nFrom npm:\n\n```sh\nnpm install allo-font\n```\n\n```js\nimport \"allo-font\";            // the full variable font, and the obliques\n// import \"allo-font/friendly\"; // or: roundness fixed at 50, about half the size\n```\n\n```css\nbody {\n  font-family: \"Allo\", system-ui, sans-serif;\n}\n```\n\nOr host the files yourself, from `fonts/webfonts`:\n\n```css\n@font-face {\n  font-family: \"Allo\";\n  src: url(\"AlloVariable.woff2\") format(\"woff2\");\n  font-weight: 100 900;\n  font-style: normal;\n  font-display: swap;\n}\n\nbody {\n  font-family: \"Allo\", system-ui, sans-serif;\n}\n```\n\n- **Optical size** follows the font size (`font-optical-sizing: auto`, the CSS default). Set it to `none` to keep the\n  Text design at every size, or pick one with `font-variation-settings: \"opsz\" 32`.\n- **Roundness** has no CSS property: use `font-variation-settings: \"ROND\" 0` (sharp) to `\"ROND\" 100` (round).\n  Default 50.\n- **Smaller file:** `AlloVariableFriendly.woff2` has roundness fixed at 50; `\"ROND\"` has no effect. Its family name\n  is \"Allo Variable Friendly\".\n- **Obliques:** the npm CSS includes them. Self-hosting, add an `@font-face` with `font-style: italic` and the matching `font-weight` for each oblique WOFF2\n  you use (`Allo-Oblique.woff2`, `Allo-BoldOblique.woff2`, …).\n\n## Axes\n\n| Axis | Tag | Range | Default | Named values |\n|---|---|---|---|---|\n| Optical size | `opsz` | 9–32 | 14 | 9 Small, 14 Text, 32 Display |\n| Weight | `wght` | 100–900 | 400 | Thin 100 to Black 900 |\n| Roundness | `ROND` | 0–100 | 50 | 0 Sharp, 50 Friendly, 100 Round |\n\nDisplay (32) is tighter, with stronger optical corrections. Below 14 only the spacing changes. The static fonts are\nthe variable font at opsz 14, ROND 50.\n\n## OpenType features\n\n| Feature | Effect |\n|---|---|\n| `ss01` Single-story a | ɑ-shaped a |\n| `ss02` Disambiguation | Serifed I, tailed l, footed 1, slashed zero |\n| `ss03` Open figures | Open 4, 6 and 9 |\n| `ss04` Broken-bar currency | $ and ¢ with the stroke only above and below |\n| `cv01`–`cv04` | Footed 1, slashed zero, tailed l, serifed I, separately |\n| `cv05` | Dotted zero |\n| `tnum` | Tabular figures |\n| `zero` | Slashed zero |\n| `frac` | Fractions: 1/2 → ½ |\n| `sups`, `subs`, `numr`, `dnom` | Superscript, subscript, numerator, denominator |\n| `case` | Punctuation and symbols raised for capitals |\n| `liga` | tt, ff, tf, ft with a shared crossbar |\n| `clig` | Typed arrows: `->` → →, `=>` → ⇒, `<->` → ↔, with a space or nothing either side |\n| `calt` | Brackets, signs, ¿ and ¡ raised beside capitals and figures |\n\n`clig` and `calt` are on by default. `font-feature-settings: \"clig\" 0` turns off only the typed arrows (for code, say),\n`\"calt\" 0` only the raised brackets and signs. Browsers turn ligatures off when letter-spacing is set.\n\n## Build\n\nPython 3.9 or newer:\n\n```sh\npython3 -m venv .venv\n.venv/bin/python -m pip install -r requirements.txt\n.venv/bin/python build.py\n```\n\nWrites `fonts/` (variable TTF and WOFF2; 18 static OTFs and WOFF2s, autohinted with AFDKO), `fonts/SHA256SUMS` and\n`Allo-1.1.1.zip`. Dependencies are pinned and `release.json` fixes the timestamp, so builds are reproducible.\n\n## Sources\n\n`sources/Allo.designspace` (designspace 5, UFO) has 48 masters: opsz 9, 14, 20, 32 × wght 100, 400, 580, 900 ×\nROND 0, 50, 100, plus eight sparse layers at ROND 10 and 30 for heavy joins. The opsz 9 masters are the opsz 14\nmasters with wider spacing (`release.json` \"smallShift\"). Corners are rounded in the outlines; the build compiles\nthe sources as they are. Keep points compatible ac",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-11-29T08:09:23.518528"
+  },
+  {
+    "basic_info": {
+      "name": "trnrt",
+      "full_name": "RunanywhereAI/trnrt",
+      "owner": "RunanywhereAI",
+      "description": "The open LLM inference engine for AWS Trainium: NKI megakernels, 1M-token context, OpenAI-compatible API. By RunAnywhere.",
+      "url": "https://github.com/RunanywhereAI/trnrt",
+      "clone_url": "https://github.com/RunanywhereAI/trnrt.git",
+      "ssh_url": "git@github.com:RunanywhereAI/trnrt.git",
+      "homepage": "https://runanywhere.ai/blog/glm-5-3-flash-trainium2-nki-megakernels",
+      "created_at": "2026-10-30T18:30:04Z",
+      "updated_at": "2026-11-28T06:10:45Z",
+      "pushed_at": "2026-11-29T02:00:18Z"
+    },
+    "stats": {
+      "stars": 1662,
+      "forks": 28,
+      "watchers": 1662,
+      "open_issues": 13,
+      "size": 3843
+    },
+    "tech_info": {
+      "language": "Python",
+      "languages": {
+        "Python": 4262633,
+        "Dockerfile": 2747,
+        "Makefile": 1434,
+        "Shell": 1168
+      },
+      "license": "Apache License 2.0",
+      "topics": [
+        "aws",
+        "glm",
+        "inference",
+        "llm",
+        "llm-serving",
+        "megakernels",
+        "neuron",
+        "nki",
+        "openai-api",
+        "trainium"
+      ]
+    },
+    "content": {
+      "readme": "<p align=\"center\">\n  <picture>\n    <source media=\"(prefers-color-scheme: dark)\" srcset=\"docs/assets/banner-dark.svg\">\n    <source media=\"(prefers-color-scheme: light)\" srcset=\"docs/assets/banner-light.svg\">\n    <img alt=\"TrnRT: the open LLM inference engine for AWS Trainium, by RunAnywhere\" src=\"docs/assets/banner-dark.svg\" width=\"100%\">\n  </picture>\n</p>\n\n<p align=\"center\">\n  <a href=\"https://github.com/RunanywhereAI/trnrt/actions/workflows/ci.yml\"><img alt=\"CI\" src=\"https://img.shields.io/github/actions/workflow/status/RunanywhereAI/trnrt/ci.yml?branch=development&style=flat-square&labelColor=161515&label=CI\"></a>\n  <a href=\"https://scorecard.dev/viewer/?uri=github.com/RunanywhereAI/trnrt\"><img alt=\"OpenSSF Scorecard\" src=\"https://img.shields.io/ossf-scorecard/github.com/RunanywhereAI/trnrt?style=flat-square&labelColor=161515&label=OpenSSF%20Scorecard\"></a>\n  <a href=\"LICENSE\"><img alt=\"License: Apache 2.0\" src=\"https://img.shields.io/badge/license-Apache%202.0-fd7014?style=flat-square&labelColor=161515\"></a>\n  <img alt=\"Python 3.13\" src=\"https://img.shields.io/badge/python-3.13-fd7014?style=flat-square&labelColor=161515\">\n  <img alt=\"AWS Trainium2\" src=\"https://img.shields.io/badge/AWS-Trainium2-fd7014?style=flat-square&labelColor=161515\">\n  <img alt=\"Neuron SDK 2.32\" src=\"https://img.shields.io/badge/Neuron%20SDK-2.32-fd7014?style=flat-square&labelColor=161515\">\n</p>\n\n<p align=\"center\">\n  <a href=\"#quickstart\"><b>Quickstart</b></a> ·\n  <a href=\"docs/RESULTS.md\"><b>Benchmarks</b></a> ·\n  <a href=\"docs/README.md\"><b>Docs</b></a> ·\n  <a href=\"docs/MEGAKERNELS.md\"><b>Kernels</b></a> ·\n  <a href=\"https://runanywhere.ai/blog/glm-5-3-flash-trainium2-nki-megakernels\"><b>Blog post</b></a> ·\n  <a href=\"https://runanywhere.ai\"><b>runanywhere.ai</b></a>\n</p>\n\n**TrnRT** is an open inference engine for large language models on AWS Trainium. It serves an OpenAI-compatible API\nfrom one `trn2.48xlarge`, runs decode as NKI megakernels (about one kernel per layer half), and keeps a prefix cache\nacross device and host memory. **GLM-5.3-Flash is the first supported model; more open models are on the way.**\n\nHow we built it, with the AgentX results: [Serving GLM-5.3-Flash on one Trainium2 box with NKI layer megakernels](https://runanywhere.ai/blog/glm-5-3-flash-trainium2-nki-megakernels).\n\n<p align=\"center\">\n  <picture>\n    <source media=\"(prefers-color-scheme: dark)\" srcset=\"docs/assets/cards-dark.svg\">\n    <source media=\"(prefers-color-scheme: light)\" srcset=\"docs/assets/cards-light.svg\">\n    <img alt=\"3.57M tokens per minute on one trn2.48xlarge (AgentX, batch 12). 24 ms batch-8 decode step, down from 32.2 ms with NKI megakernels. $0.040 per million tokens at the spot price, $0.167 on a capacity block.\" src=\"docs/assets/cards-dark.svg\" width=\"100%\">\n  </picture>\n</p>\n\n## Where TrnRT stands\n\n<p align=\"center\">\n  <picture>\n    <source media=\"(prefers-color-scheme: dark)\" srcset=\"docs/assets/standing-dark.svg\">\n    <source media=\"(prefers-color-scheme: light)\" srcset=\"docs/assets/standing-light.svg\">\n    <img alt=\"1.6 to 1.75 times H200's tokens per dollar at 1 to 8 users, 1.34 times at 12 users and 1.07 times at 16, and 3.5 to 5.2 times H100's at 12 to 32 users: InferenceX AgentX, one TrnRT engine of 8 Trainium2 chips against one 8-GPU node, at AWS Capacity Block prices.\" src=\"docs/assets/standing-dark.svg\" width=\"100%\">\n  </picture>\n</p>\n\nOn [InferenceX](https://github.com/SemiAnalysisAI/InferenceX) AgentX, which replays real coding-agent sessions, one TrnRT\nengine (8 Trainium2 chips, half a `trn2.48xlarge`) delivers more tokens per dollar than one 8-GPU H200 node up to 16\nconcurrent users, and 3.5-5.2× an H100 node's from 12 to 32 users. All three run GLM-5.3-Flash's FP8 weights and are\npriced at AWS's Capacity Block list prices.\n\n<p align=\"center\">\n  <picture>\n    <source media=\"(prefers-color-scheme: dark)\" srcset=\"docs/assets/results-agentx-users-dark.png\">\n    <source media=\"(prefers-color-scheme: light)\" srcset=\"docs/assets/results-agentx-users-light.png\">\n    <img alt=\"AgentX total tokens per dollar by concurrent users: trn2 above H200 up to 16 users and above H100 at every concurrency, at AWS Capacity Block prices.\" src=\"docs/assets/results-agentx-users-dark.png\" width=\"760\">\n  </picture>\n</p>\n\n| Users | Tokens per $: trn2 ÷ H200 | Tokens per $: trn2 ÷ H100 | P90 interactivity, tok/s per user: trn2 / H200 |\n|---|---|---|---|\n| 1 | **1.64×** | **1.52×** | 62.2 / 272 |\n| 4 | **1.75×** | **1.74×** | 41.8 / 235 |\n| 8 | **1.61×** | **2.01×** | 25.8 / 168 |\n| 12 | **1.34×** | **3.53×** | 17.1 / 138 |\n| 16 | **1.07×** | **3.82×** | 14.2 / 87.8 |\n| 24 | 0.86× | **5.16×** | 11.4 / 78.7 |\n| 32 | 0.81× | **4.95×** | 10.7 / 50.1 |\n\n**Where we're behind.** Each trn2 user is slower: P90 interactivity (end to end, the wait for the first token\nincluded) is 10.7-62.2 tok/s per user against H200's 50.1-272. At 24 and 32\nusers H200 delivers more tokens per dollar (0.81-0.86×), and on the 8K/1K fixed-length recipe, which has no prefix",
+      "default_branch": "development"
+    },
+    "fetched_at": "2026-11-29T08:09:24.778371"
+  }
+]

@@ -1,0 +1,1008 @@
+[
+  {
+    "basic_info": {
+      "name": "iDroid",
+      "full_name": "tiann/iDroid",
+      "owner": "tiann",
+      "description": "Open an app. You're in iOS.",
+      "url": "https://github.com/tiann/iDroid",
+      "clone_url": "https://github.com/tiann/iDroid.git",
+      "ssh_url": "git@github.com:tiann/iDroid.git",
+      "homepage": "https://idroid.run/",
+      "created_at": "2026-12-09T12:52:57Z",
+      "updated_at": "2026-12-14T15:01:59Z",
+      "pushed_at": "2026-12-14T13:43:06Z"
+    },
+    "stats": {
+      "stars": 12623,
+      "forks": 1368,
+      "watchers": 12623,
+      "open_issues": 463,
+      "size": 4596
+    },
+    "tech_info": {
+      "language": "C++",
+      "languages": {
+        "C++": 2114634,
+        "Java": 970365,
+        "C": 698895,
+        "Go": 487965,
+        "Objective-C": 201624,
+        "Shell": 147340,
+        "Python": 113246,
+        "JavaScript": 67244,
+        "HTML": 50991,
+        "CSS": 34580,
+        "Assembly": 10913,
+        "Metal": 6119,
+        "Dockerfile": 3601,
+        "CMake": 1355
+      },
+      "license": "GNU General Public License v3.0",
+      "topics": [
+        "android",
+        "ios",
+        "virtual-machine"
+      ]
+    },
+    "content": {
+      "readme": "<p align=\"center\">\n  <img src=\"assets/idroid-logo.svg\" alt=\"iDroid\" width=\"96\" height=\"96\">\n</p>\n\n<h1 align=\"center\">iDroid</h1>\n\n<p align=\"center\">\n  Run unmodified iOS natively on Android, inside an ordinary app.<br>\n  No flashing. No root. No CPU emulation.\n</p>\n\n<p align=\"center\">\n  <a href=\"https://idroid.run/\">Website</a> ·\n  <a href=\"https://github.com/tiann/iDroid/releases/latest\">Download APK</a> ·\n  <a href=\"https://youtube.com/shorts/Af5EwiU-crM\">Demo Video</a> ·\n  <a href=\"KNOWN-ISSUES.md\">Known Issues</a> ·\n  <a href=\"https://github.com/tiann/iDroid/discussions\">Discussions</a>\n</p>\n\n---\n\niDroid runs an unmodified iOS system on Android — up to the Home Screen and apps — natively\non your phone's arm64 CPU, inside an ordinary app, without root or flashing. There is no CPU\nemulation and no hypervisor: a small program, `ikernel`, stands in for Apple's XNU kernel.\n\n> **Work in progress.** Expect rough edges and missing features. iDroid contains no Apple\n> software: the app downloads the firmware directly from Apple's servers onto your device.\n\n## Demo\n\n<p align=\"center\">\n  <a href=\"https://youtube.com/shorts/Af5EwiU-crM\">\n    <img src=\"https://img.youtube.com/vi/Af5EwiU-crM/maxresdefault.jpg\" alt=\"iOS 27.2 running on Android in an ordinary app\" width=\"600\">\n  </a>\n</p>\n\n<p align=\"center\">\n  <a href=\"https://youtube.com/shorts/Af5EwiU-crM\">Watch on YouTube Shorts: iOS 27.2 running on Android in an ordinary app</a>\n  · Interactive preview at <a href=\"https://idroid.run/\">idroid.run</a>\n</p>\n\n## What it can do\n\n- **Ordinary app, no flashing or root.** Your Android system and data stay untouched.\n  Switching away keeps iOS running in the background; force-stopping or uninstalling the app\n  shuts it down cleanly.\n- **Native speed.** iOS code runs directly on your phone's CPU with no instruction\n  translation. After initial setup, iOS boots to the Home Screen in under a minute.\n- **Hardware-accelerated graphics (up to 120 FPS).** On supported GPUs, Metal runs on your\n  phone's GPU via Vulkan at up to your screen's refresh rate; otherwise iOS falls back to\n  CPU rendering.\n- **Full-screen touch, gestures, keys, and sound.** Displays edge-to-edge around camera\n  cutouts, supports iOS edge swipes (Home, Control Center) and Android volume keys, and\n  plays iOS audio through your speaker.\n- **Internet access.** iOS apps share your Android device's outbound network connection,\n  while internal listening services stay confined to loopback.\n- **Install `.ipa` apps.** Share an `.ipa` file to iDroid or open it with *\"Install in\n  iOS\"* to install unencrypted builds onto the Home Screen. (App Store downloads are\n  encrypted and will not run.) The same installer accepts IPA-format `.tipa` files.\n  For downloads inside iOS, install **iDroid Assistant** in Android settings\n  within iDroid, then share a file from Files to iDroid and confirm in iOS.\n  This does not provide TrollStore privileges.\n\n## How it works\n\nAndroid phones and iPhones share the arm64 architecture, so iDroid replaces only the kernel:\n\n- **`ikernel` plays XNU.** Every system call iOS makes is intercepted via `seccomp` and\n  answered by `ikernel` (BSD calls, Mach IPC, IOKit, and more).\n- **Real processes.** Each iOS process runs as a Linux process inside the app's sandbox,\n  sharing kernel state through shared memory.\n- **Metal on your GPU.** On supported GPUs, Metal is translated to Vulkan through\n  [reims-vgpu](https://github.com/steelbrain/reims-vgpu) and `metal2vulkan`, with CPU\n  rendering as fallback.\n- **Hardware described, not emulated.** The display, touch, volume keys, speaker, and motion\n  sensors (accelerometer, gyroscope, magnetometer, with device motion and which way up the\n  phone is held, so the screen turns with it) are exposed directly to iOS as its own devices.\n\nFor technical details, see [docs/architecture.md](docs/architecture.md) and\n[gpu/README.md](gpu/README.md).\n\n## Requirements\n\nThe in-app setup guide checks your device automatically. See\n[KNOWN-ISSUES.md](KNOWN-ISSUES.md) for current device and GPU compatibility.\n\n| Requirement | Details |\n| --- | --- |\n| **Processor** | arm64 with LSE atomics |\n| **Kernel** | Linux 4.19+ without pointer authentication. With it, Linux 5.13+ or a kernel with PAC key control backported (e.g. Android 5.10 GKI). |\n| **Memory** | 6 GB RAM for iOS, 8 GB recommended. Support for 4 GB is experimental. Enable memory expansion if available. |\n| **Free storage** | 50 GB free (less when using a local IPSW file) |\n| **GPU** | Optional. Vulkan hardware rendering needs Android 11 or later and a supported GPU. Otherwise iOS draws on the CPU. |\n| **Firmware** | iOS 27.2.1 for iPhone 14, downloaded from Apple's servers during setup (Apple's software, under Apple's license; complying with that license is up to you) |\n\n## Getting started\n\n1. Download the latest `iDroid-*.apk` from\n   [Releases](https://github.com/tiann/iDroid/releases/latest), install it, and open it.\n   Untested builds of the latest code, made ",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-12-14T15:02:07.396481"
+  },
+  {
+    "basic_info": {
+      "name": "Wireless-Device-Battery-Monitor",
+      "full_name": "krisgfx9/Wireless-Device-Battery-Monitor",
+      "owner": "krisgfx9",
+      "description": "Show the battery level of wireless mice, headsets, keyboards and controllers on the Windows 10/11 taskbar. Lightweight tray app, no vendor software needed. Supports Logitech, Razer, SteelSeries, Corsair, HyperX, Glorious, PS4/PS5 DualSense, Xbox and Bluetooth devices.",
+      "url": "https://github.com/krisgfx9/Wireless-Device-Battery-Monitor",
+      "clone_url": "https://github.com/krisgfx9/Wireless-Device-Battery-Monitor.git",
+      "ssh_url": "git@github.com:krisgfx9/Wireless-Device-Battery-Monitor.git",
+      "homepage": null,
+      "created_at": "2026-11-16T19:28:29Z",
+      "updated_at": "2026-12-14T14:51:55Z",
+      "pushed_at": "2026-12-11T00:21:22Z"
+    },
+    "stats": {
+      "stars": 7449,
+      "forks": 616,
+      "watchers": 7449,
+      "open_issues": 620,
+      "size": 3368
+    },
+    "tech_info": {
+      "language": "C++",
+      "languages": {
+        "C++": 3357900,
+        "Python": 50524,
+        "Inno Setup": 30291,
+        "PowerShell": 20120,
+        "Makefile": 19092,
+        "Shell": 12293,
+        "CMake": 12280,
+        "C": 6797,
+        "Batchfile": 3686
+      },
+      "license": "GNU General Public License v3.0",
+      "topics": [
+        "krispy-tools"
+      ]
+    },
+    "content": {
+      "readme": "# BatteryHub\r\n\r\n*Formerly **Wireless Battery**. Version 1.1.0 renamed the app; an update keeps your settings, startup choice and battery history.*\r\n\r\n[![Support me on Ko-fi](https://img.shields.io/badge/Ko--fi-Support%20me-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/krisgfx)\r\n[![Donate with PayPal](https://img.shields.io/badge/PayPal-Donate-00457C?logo=paypal&logoColor=white)](https://www.paypal.com/paypalme/krisgfx)\r\n[![GitHub Sponsors](https://img.shields.io/badge/GitHub-Sponsor-EA4AAA?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/krisgfx9)\r\n[![Join our Discord](https://img.shields.io/badge/Discord-Join%20us-5865F2?logo=discord&logoColor=white)](https://discord.gg/ZgDDUPP8ye)\r\n[![Star on GitHub](https://img.shields.io/github/stars/krisgfx9/Wireless-Device-Battery-Monitor?style=flat&logo=github&label=Star)](https://github.com/krisgfx9/Wireless-Device-Battery-Monitor)\r\n[![Share on Reddit](https://img.shields.io/badge/Reddit-Share-FF4500?logo=reddit&logoColor=white)](https://www.reddit.com/submit?url=https%3A%2F%2Fgithub.com%2Fkrisgfx9%2FWireless-Device-Battery-Monitor&title=Wireless%20Battery%3A%20battery%20levels%20of%20your%20wireless%20devices%20on%20the%20Windows%20taskbar)\r\n[![Report a device](https://img.shields.io/badge/Report-a%20device-2EA44F?logo=github&logoColor=white)](https://github.com/krisgfx9/Wireless-Device-Battery-Monitor/issues/new)\r\n[![Help translate](https://img.shields.io/badge/Help-translate-6F42C1?logo=googletranslate&logoColor=white)](https://github.com/krisgfx9/Wireless-Device-Battery-Monitor/pull/129)\r\n\r\nBattery levels of your wireless mouse, headset, keyboard and controller, right on the Windows taskbar.\r\n\r\n![BatteryHub on the taskbar](docs/screenshot.png)\r\n\r\n> **Just want it working?** Download **[BatteryHub-Setup](https://github.com/krisgfx9/Wireless-Device-Battery-Monitor/releases/latest)** from the latest release. Use the per-user installation for setup without administrator rights; see the [installation notes](#install) for unsigned-app warnings and the all-users option.\r\n>\r\n> **Experienced users** can grab the portable zip, use the [command-line options](#command-line), or [build it from source](#build) with `make` or `build.bat`.\r\n>\r\n> **Like it?** BatteryHub is free and open source. If it saves you a trip into vendor software, you can support it on [Ko-fi](https://ko-fi.com/krisgfx), [PayPal](https://www.paypal.com/paypalme/krisgfx) or [GitHub Sponsors](https://github.com/sponsors/krisgfx9). It helps me keep my apps free alongside my studies. Not able to donate? A ⭐ star, sharing it, or reporting an unsupported device with a `--dump` helps just as much.\r\n\r\n- **Tiny**: a ~350 KB app using about 2 MB of RAM. It's plain C++/Win32, with no runtime and no background service, and supports per-user installation without administrator rights.\r\n- **Vendor apps usually aren't required**: most drivers query devices directly. Some headsets use the bundled [HeadsetControl](https://github.com/Sapd/HeadsetControl) helper. Device-specific setup, firmware patches and conflicts with vendor apps are described in the table and [Limitations](#limitations).\r\n- **Many brands**: Logitech, Razer, SteelSeries, Corsair, HyperX, Glorious, Jabra, JBL, PlayStation and Xbox controllers, Samsung Galaxy Buds, any Bluetooth device Windows knows a battery level for, and every headset the bundled [HeadsetControl](https://github.com/Sapd/HeadsetControl) supports.\r\n- **Unknown devices (experimental, off by default)**: *Try to read unknown devices* in the menu reads devices no driver knows when their HID layout matches a protocol family several brands share (Compx, Raigor, Nordic, BLK, Airoha RACE and more). It only sends battery queries, backs off from devices that stay silent, and never touches controllers or devices known to misbehave.\r\n- **Saves controller battery (optional)**: *Disconnect idle Bluetooth controllers* closes the Bluetooth link of a game controller nobody has touched for 10 to 60 minutes. It's off by default; see [Disconnect idle Bluetooth controllers](#disconnect-idle-bluetooth-controllers).\r\n- **Per-app volume**: *App volumes...* in the menu (or a shortcut) opens a small mixer by the clock with the master volume and every app that has sound, each with a slider and a mute button; the Now Playing strip gets a speaker button and mouse-wheel volume for the app that is playing. See [App volumes](#app-volumes).\r\n- **Now playing (optional)**: cover art, title and media buttons for whatever Windows is playing, next to the battery levels, anywhere along the taskbar, on any monitor's taskbar, or floating on the desktop where you drag it. See [Now playing](#now-playing).\r\n\r\n## Display\r\n\r\n**On the taskbar (default):** `🎧 30%  🖱 93%` next to the notification area, drawn with the Windows icon font.\r\n- **Low battery:** a red number means 20% or less.\r\n- **Charging:** a blue ⚡ appears next to the number. Once the device is fully charged and still on power, it turns into a gree",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-12-14T15:02:08.796124"
+  },
+  {
+    "basic_info": {
+      "name": "WSM",
+      "full_name": "mxhm11cr/WSM",
+      "owner": "mxhm11cr",
+      "description": "Run macOS apps on Windows in their own windows. WSM manages the runtime, with Xcode, iOS Simulator, USB device forwarding and desktop integration. macOS 27 support is experimental.",
+      "url": "https://github.com/mxhm11cr/WSM",
+      "clone_url": "https://github.com/mxhm11cr/WSM.git",
+      "ssh_url": "git@github.com:mxhm11cr/WSM.git",
+      "homepage": null,
+      "created_at": "2026-12-02T08:36:55Z",
+      "updated_at": "2026-12-14T14:47:37Z",
+      "pushed_at": "2026-12-11T22:16:23Z"
+    },
+    "stats": {
+      "stars": 7410,
+      "forks": 479,
+      "watchers": 7410,
+      "open_issues": 79,
+      "size": 38758
+    },
+    "tech_info": {
+      "language": "C++",
+      "languages": {
+        "C++": 1249279,
+        "Shell": 94248,
+        "JavaScript": 68206,
+        "CSS": 39028,
+        "PowerShell": 16599,
+        "HTML": 16081,
+        "Inno Setup": 15834,
+        "Objective-C": 12234,
+        "CMake": 6750,
+        "Makefile": 275
+      },
+      "license": "Apache License 2.0",
+      "topics": []
+    },
+    "content": {
+      "readme": "<p align=\"center\"><img src=\"assets/branding/wsm-icon.png\" width=\"128\" alt=\"WSM icon\"></p>\n<h1 align=\"center\">WSM</h1>\n<p align=\"center\"><strong>Windows Subsystem for macOS</strong><br>Like WSL — but for macOS apps.</p>\n<p align=\"center\"><img src=\"assets/branding/release-badge.svg\" alt=\"Release 0.2.7\"> <img src=\"assets/branding/platform-badge.svg\" alt=\"Windows x64 and Windows on ARM64\"> <img src=\"assets/branding/runtime-badge.svg\" alt=\"macOS Tahoe\"></p>\n\nWSM brings macOS applications to your Windows desktop. Inspired by the convenience of WSL, it manages a virtualized macOS runtime in the background and presents supported apps in their own windows alongside your Windows applications.\n\nAfter setup, add an app through the WSM library or open a supported Mac installer from File Explorer. WSM integrates app windows with the Windows taskbar, offers Start menu and desktop shortcuts, and provides shared clipboard and Windows drive access. The runtime can pause when idle and resume when needed.\n\n> **Still in development — for users and media:** WSM is not yet fully stable or a finished product. Version 0.2.7 adds an experimental macOS 27 build, iPhones and iPads that connect to macOS by themselves, and fixes for setup stopping at 42 %, WSM not starting on Windows on ARM and black windows on AMD graphics. Version 0.2.6 improved responsiveness with approximately 60 fps app streaming and roughly 30 ms input-to-picture response in development measurements. It adds AMD and Windows-on-ARM support paths and regular iOS Simulator support. Hardware and application compatibility still vary; physical AMD/ARM64 validation remains limited, and software emulation on ARM64 is substantially slower.\n\nPlease search existing [issues](https://github.com/mxhm11cr/WSM/issues) before opening a new one. Add useful details and diagnostics to an existing report when it matches your problem, rather than posting duplicates or repeated requests for updates. This project is still at the beginning: we need time to investigate, test and improve it. Thank you for giving us room to work and helping with clear, respectful reports.\n\n[Download 0.2.7](https://github.com/mxhm11cr/WSM/releases/download/v0.2.7/WSM-Setup-0.2.7.exe) · [Getting started](#getting-started) · [Discord](https://discord.gg/xYSAg4SfAJ) · [Features](#features) · [Screenshots](#screenshots) · [Performance](#performance) · [How it works](#how-it-works) · [FAQ](#faq)\n\n## See it running\n\n### iOS Simulator on Windows\n\nhttps://github.com/user-attachments/assets/9007e6b3-848b-4b0f-9528-843d5ef581c4\n\n[Watch the full iOS Simulator video](docs/media/ios.mp4)\n\niOS Simulator is now a supported feature, rather than experimental. For the best experience, use a PC with **at least 16 GB RAM**, and allocate **at least 8 GB RAM and preferably 6 or more vCPUs** to the macOS runtime in WSM Settings.\n\n### Xcode on Windows\n\nhttps://github.com/user-attachments/assets/7b23a0ef-dd69-4a2f-863e-96a033fb521e\n\n[Watch the full Xcode video](docs/media/xcode.mp4)\n\n### GarageBand on Windows\n\nhttps://github.com/user-attachments/assets/bd40b507-60a3-48b9-a1b2-0593067ff6a4\n\n[Watch the full GarageBand video](docs/media/garage.mp4)\n\n### Logic Pro — community screenshot\n\n![Logic Pro running in WSM — screenshot contributed by a user](docs/media/logicpro.webp)\n\nLogic Pro screenshot contributed by a WSM user. Individual app results and workflows may vary.\n\n### Safari on Windows\n\nhttps://github.com/user-attachments/assets/e5e10dcc-f928-4ec8-910c-68377bc18349\n\n[Watch the full Safari video](assets/videos/safari.mp4)\n\n### WSM App Library\n\nhttps://github.com/user-attachments/assets/dc418428-faef-4d71-acfd-998a7267f0c0\n\n[Watch the full library video](assets/videos/library.mp4)\n\nFor a detailed list of changes, see the [WSM 0.2.7 release notes](docs/RELEASE-0.2.7.md).\n\n## Features\n\n- **Individual app windows** — macOS applications appear alongside Windows applications, with their own taskbar icons.\n- **Native-style sizing and menus** — resize app windows from their edges; app scaling follows Windows display scaling, and the app's real File, Edit and View menus appear on hover.\n- **Fullscreen apps** — use the green window button, F11 or Alt+Enter; press Esc to return to the previous window size.\n- **App library and installation** — manage apps from WSM or open supported `.dmg`, `.pkg`, and `.app` files.\n- **System Apps folder** — 38 built-in macOS apps, including Finder, System Settings, Terminal, Activity Monitor, Console, Disk Utility, Calculator, Notes and Preview.\n- **Xcode workflows** — automated first-launch component setup and license handling, including after Xcode updates.\n- **iOS Simulator** — run simulator devices alongside Windows applications, with a lighter device profile and regular support in 0.2.6.\n- **Responsive streaming and input** — approximately 60 fps app windows, lower key/click latency and preserved macOS animations in new installations.\n- **GPU acceleration on supported hosts** — a virtual GPU exposes Metal",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-12-14T15:02:10.150110"
+  },
+  {
+    "basic_info": {
+      "name": "MFlashKV",
+      "full_name": "MiniMax-AI/MFlashKV",
+      "owner": "MiniMax-AI",
+      "description": null,
+      "url": "https://github.com/MiniMax-AI/MFlashKV",
+      "clone_url": "https://github.com/MiniMax-AI/MFlashKV.git",
+      "ssh_url": "git@github.com:MiniMax-AI/MFlashKV.git",
+      "homepage": null,
+      "created_at": "2026-12-05T06:13:39Z",
+      "updated_at": "2026-12-14T15:02:02Z",
+      "pushed_at": "2026-12-14T04:37:39Z"
+    },
+    "stats": {
+      "stars": 3193,
+      "forks": 331,
+      "watchers": 3193,
+      "open_issues": 23,
+      "size": 2107
+    },
+    "tech_info": {
+      "language": "C++",
+      "languages": {
+        "C++": 85161,
+        "C": 72640,
+        "Cuda": 64266,
+        "Makefile": 7664
+      },
+      "license": "MIT License",
+      "topics": []
+    },
+    "content": {
+      "readme": "# MFlashKV\n\n[![License: MIT](https://img.shields.io/badge/License-MIT-007EC6.svg)](LICENSE)\n[![Paper: PDF](https://img.shields.io/badge/Paper-PDF-B45309.svg)](docs/MFlashKV-MiniMax.pdf)\n[![C++17](https://img.shields.io/badge/C%2B%2B-17-00599C.svg?logo=cplusplus&logoColor=white)](Makefile)\n[![CUDA: SM90+](https://img.shields.io/badge/CUDA-SM90%2B-4C7100.svg?logo=nvidia&logoColor=76B900)](#build)\n[![Ascend: 950 AIV](https://img.shields.io/badge/Ascend-950_AIV-CF0A2C.svg?logo=huawei&logoColor=white)](#ascend)\n[![NVMe: 4 KiB](https://img.shields.io/badge/NVMe-4_KiB-6F42C1.svg)](API_IOLINK.md)\n\n[Read the paper (PDF)](docs/MFlashKV-MiniMax.pdf)\n\nMFlashKV lets accelerator kernels read and write 4 KiB blocks on an NVMe SSD. Each IoLink owns one NVMe I/O queue pair. Applications group requests by link and enqueue two stages on a native stream. The accelerator issues the first wave during submit and drains the batch during finish. The Linux target owns the controller and exports its queues, data slots and doorbells.\n\n| Initiator | Data path | Public headers |\n|---|---|---|\n| [NVIDIA CUDA](#cuda) | A GPU warp drives a local NVMe queue or a RoCEv2 RC queue pair through DOCA GPUNetIO. | [Batch descriptors](include/mflashkv/batch.hpp), [CUDA API](include/mflashkv/cuda.hpp) |\n| [Ascend 950 AIV](#ascend) | An AIV drives a dedicated UDMA queue to segments exported by a local CPU URMA endpoint. | [Batch descriptors](include/mflashkv/batch.hpp), [Ascend API](include/mflashkv/ascend.hpp) |\n\nThe application owns payload memory and chooses the link for each request. Both backends accept the same descriptor array, device-side request counts and per-request status layout. Shared descriptors live in `mflashkv`. The `mflashkv::cuda` and `mflashkv::ascend` APIs supply connection setup and kernel launch on their native streams. [API and ownership](API_IOLINK.md) · [Transport design](DESIGN.md)\n\n## 🔥 News\n\n- **[2026/12/14]** Released [PureLRU](#cuda-purelru), a standalone, high-performance LRU cache manager for GPUs.\n- **[2026/12/10]** Added [GPU-initiated local NVMe I/O](#local-ssd). GPUs can now manage NVMe queues directly without an RDMA NIC.\n- **[2026/12/06]** Open-sourced MFlashKV with support for [NVIDIA CUDA over RoCEv2](#cuda) and [Ascend AIV over UDMA](#ascend).\n\n## SSD access while the target module is active\n\nThe `mflashkv_target.ko` kernel module runs on the SSD host. It takes exclusive control of the selected NVMe controller, creates I/O queues for the initiator and exposes its control interface at `/dev/mflashkv_target`. Before takeover, unmount filesystems, disable swap on the controller and stop I/O to all its namespaces. Once the native `nvme` driver is unbound, Linux loses block-device access to those namespaces and their filesystems.\n\n**Taking over the controller preserves the data on the SSD.** Module startup and shutdown reinitialize the controller and its in-memory queues without formatting or erasing the media. After a read-only session, stop the target, unload the module and rebind the native driver. Linux can then rediscover the original partitions and mount any previously intact filesystems.\n\n**A write overwrites the selected block.** The `write` example bypasses the filesystem and counts 4 KiB blocks from the start of namespace 1. A block can hold file contents, a partition table or filesystem metadata. Overwriting metadata can make the entire filesystem unmountable. Rebinding the driver cannot undo a write. Run the write example on a dedicated offline SSD whose contents you can overwrite. [Target configuration](target/README.md)\n\n## Build\n\nRun `make` to list the available targets. Each initiator target builds its library and both block I/O examples using its own SDK.\n\n| Component | Requirements | Command |\n|---|---|---|\n| [CUDA PureLRU](#cuda-purelru) | C++17, CUDA Toolkit 12.2 or later, Hopper or newer GPU | `make -j lru-cuda` |\n| CUDA local | Linux x86-64, Hopper or newer GPU, C++17, CUDA Toolkit 12.2 or later, GPU access to the SSD doorbell | `make -j cuda-local DEPTH=256` |\n| CUDA with RoCE | Linux x86-64, Hopper or newer GPU, RoCEv2 NIC supported by DOCA GPUNetIO verbs, C++17, CUDA Toolkit 12.2 or later, DOCA 3.4, libibverbs and libmlx5 development files, and GPUDirect RDMA peer-memory support for GPU buffer registration | `make -j cuda DEPTH=256` |\n| Ascend initiator | Linux AArch64, Ascend 950 AIV, UDMA, CANN with Bisheng, matching ACLSHMEM source and library, HCCP headers, libRA and liburma | `make -j ascend` |\n| SSD target | Kernel build tree matching the running kernel, OFED for verbs or UBCORE for URMA (local uses the kernel headers) | `make target TRANSPORT=verbs` / `make target TRANSPORT=urma` / `make target TRANSPORT=local` |\n| CUDA HBM target | Verbs or local target requirements plus the CUDA Toolkit | `make target-hbm` |\n\n## CUDA PureLRU\n\n[PureLRU](include/mflashkv/lru/cuda.hpp) is a standalone, high-performance LRU cache manager for GPU workloads. It tracks integer keys and physical slots on",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-12-14T15:02:11.466906"
+  },
+  {
+    "basic_info": {
+      "name": "h3-ncnn-vulkan",
+      "full_name": "nihui/h3-ncnn-vulkan",
+      "owner": "nihui",
+      "description": "ncnn implementation of MiniMax-H3 for video and stereo audio generation from text, keyframes or multimodal references",
+      "url": "https://github.com/nihui/h3-ncnn-vulkan",
+      "clone_url": "https://github.com/nihui/h3-ncnn-vulkan.git",
+      "ssh_url": "git@github.com:nihui/h3-ncnn-vulkan.git",
+      "homepage": "",
+      "created_at": "2026-11-19T07:55:11Z",
+      "updated_at": "2026-12-14T12:48:10Z",
+      "pushed_at": "2026-12-14T11:58:54Z"
+    },
+    "stats": {
+      "stars": 2475,
+      "forks": 278,
+      "watchers": 2475,
+      "open_issues": 39,
+      "size": 5792
+    },
+    "tech_info": {
+      "language": "C++",
+      "languages": {
+        "C++": 644920,
+        "CMake": 17930,
+        "C": 3851
+      },
+      "license": "Apache License 2.0",
+      "topics": [
+        "amd",
+        "apple",
+        "h3",
+        "intel",
+        "linux",
+        "macos",
+        "minimax-h3",
+        "ncnn",
+        "nvidia",
+        "vulkan",
+        "windows"
+      ]
+    },
+    "content": {
+      "readme": "# MiniMax-H3 ncnn Vulkan\n\n:exclamation: :exclamation: :exclamation: More features and optimizations in progress\n\n![CI](https://github.com/nihui/h3-ncnn-vulkan/workflows/CI/badge.svg)\n![download](https://img.shields.io/github/downloads/nihui/h3-ncnn-vulkan/total.svg)\n\nncnn implementation of [MiniMax-H3](https://huggingface.co/MiniMaxAI/MiniMax-H3) for video and stereo audio generation from text, keyframes or multimodal references.\n\nh3-ncnn-vulkan uses [ncnn project](https://github.com/Tencent/ncnn) as the universal neural network inference framework.\n\n## Features\n\n<table>\n<tr>\n<td>\n\n- **BF16** text encoder and DiT, FP32 vision and VAEs\n- **Vulkan** GPU acceleration\n- **Portable** standalone executable\n- **No** CUDA, PyTorch, Python or FFmpeg dependency for inference\n- Automatic weight streaming and tiled video VAE inference\n\n</td>\n<td>\n\n- Text, first and last frames, or multimodal references\n- **Dynamic** resolution and frame count\n- **Stereo audio** generation\n- Intermediate keyframes for longer videos\n- **LoRA** adapters, portable modulation banks and optional rough modes\n- Lossy **WebM** and lossless **Matroska** output\n\n</td>\n</tr>\n</table>\n\nminimax-h3 text-to-video 832x480, 124 frames, 14GiB RAM budget\n|dit transformer 2nd step(s/it) less is better|RX9060XT|RTX3060|\n|:-:|:-:|:-:|\n|stable-diffusion.cpp (vulkan) 20261127|83.81|375.59|\n|h3-ncnn-vulkan 20261210|33.24|78.50|\n\nminimax-h3 FL2VA 832x480, 56 frames, 14GiB RAM budget\n|dit transformer step(s/it) less is better|RX9060XT|\n|:-:|:-:|\n|stable-diffusion.cpp (vulkan) 20261127|46.19|\n|h3-ncnn-vulkan 20261210 rough-mode 0|18.31|\n|h3-ncnn-vulkan 20261210 rough-mode 1|17.79|\n|h3-ncnn-vulkan 20261210 rough-mode 2|16.73|\n|h3-ncnn-vulkan 20261210 rough-mode 3|14.37|\n\nThe h3-ncnn-vulkan timings use the 50-point schedule, a 14 GiB RAM limit with swap disabled, and VRAM budgets of 15,872 MiB on RX 9060 XT and 11,776 MiB on RTX 3060. FL2VA timings are the mean of the third and fourth DiT forwards.\n\n## Download\n\nDownload the Linux x86-64 (glibc 2.28 or newer), macOS universal (Apple silicon and Intel), or Windows x86-64 ZIP from [GitHub Releases](https://github.com/nihui/h3-ncnn-vulkan/releases). For a local build, see [Build from Source](#build-from-source).\n\nThe release workflow builds all three packages from source and collects them in a draft release. [Release workflow](.github/workflows/release.yml)\n\n### prepare model files\n\nPlace the downloaded `models/` directory next to `h3-ncnn-vulkan` (`h3-ncnn-vulkan.exe` on Windows). Run the examples from the package root. To use the command as written, add the package root to your `PATH` in the current shell:\n\n- Linux and macOS: `export PATH=\"$PWD:$PATH\"`\n- Windows (PowerShell): `$env:Path = \"$PWD;$env:Path\"`\n\nThe default model path is `models/h3`. Set `-m` to use a different model directory.\n\n```\nh3-ncnn-vulkan\nmodels/\n    h3/\n        LICENSE\n        NOTICE\n        processor/\n        text_encoder/\n        vae/\n        audio_vae/\n        transformer/\n```\n\nDownload the files for text-to-video-and-audio (T2VA) from the package root. The default 50-point schedule uses the prepared BF16 modulation bank. This set takes about 128 GB. [h3 model folder(huggingface)](https://huggingface.co/nihui-szyl/h3-ncnn/tree/main/h3) or [h3 model folder(modelscope)](https://www.modelscope.cn/models/nihuisyzl/h3-ncnn)\n\n```shell\nhf download nihui-szyl/h3-ncnn --local-dir models \\\n    --include 'h3/LICENSE' \\\n    --include 'h3/NOTICE' \\\n    --include 'h3/processor/*' \\\n    --include 'h3/text_encoder/*' \\\n    --include 'h3/vae/decoder.ncnn.*' \\\n    --include 'h3/audio_vae/decoder.ncnn.*' \\\n    --include 'h3/transformer/fl2va/transformer-core.ncnn.*' \\\n    --include 'h3/transformer/fl2va/fixed-build/modulations.ncnn.*' \\\n    --include 'h3/transformer/fl2va/fixed-modulations-bf16-steps50-none.bin'\n```\n\nKeep the `fixed-build` files. The runtime uses them to validate the prepared bank and to compute modulations for other schedules. The [first generation example](#example-command) uses this download.\n\n<details>\n<summary>Additional model files for FL2VA, Ref2VA and LoRA</summary>\n\nFor FL2VA with one or two image keyframes, add the vision encoder, spatial VAE encoder and video bank. This adds about 2.9 GB to the T2VA download.\n\n```shell\nhf download nihui-szyl/h3-ncnn --local-dir models \\\n    --include 'h3/vision/*' \\\n    --include 'h3/vae/encoder_spatial.ncnn.*' \\\n    --include 'h3/transformer/fl2va/fixed-modulations-bf16-steps50-video.bin'\n```\n\nFor the Ref2VA example with an image and audio, add the Ref2VA core, producer and matching bank alongside the encoders. This adds about 70 GB to the T2VA download.\n\n```shell\nhf download nihui-szyl/h3-ncnn --local-dir models \\\n    --include 'h3/vision/*' \\\n    --include 'h3/vae/encoder_spatial.ncnn.*' \\\n    --include 'h3/audio_vae/encoder.ncnn.*' \\\n    --include 'h3/transformer/ref2va/transformer-core.ncnn.*' \\\n    --include 'h3/transformer/ref2va/fixed-build/modulations.ncnn.*' \\\n    --include 'h3/transformer/",
+      "default_branch": "master"
+    },
+    "fetched_at": "2026-12-14T15:02:12.755576"
+  },
+  {
+    "basic_info": {
+      "name": "tela",
+      "full_name": "sfumato-ai/tela",
+      "owner": "sfumato-ai",
+      "description": "Bare-metal C++20/CUDA inference engine for MiniMax-H3 — +81% faster than ComfyUI, 3 GB VRAM streaming, native 4–16 MP stills, FL2VA & decoder-free pi-H3 1.5",
+      "url": "https://github.com/sfumato-ai/tela",
+      "clone_url": "https://github.com/sfumato-ai/tela.git",
+      "ssh_url": "git@github.com:sfumato-ai/tela.git",
+      "homepage": "https://huggingface.co/sfumato-ai/MiniMax-H3-INT4",
+      "created_at": "2026-11-29T20:33:26Z",
+      "updated_at": "2026-12-14T14:51:52Z",
+      "pushed_at": "2026-12-14T14:45:17Z"
+    },
+    "stats": {
+      "stars": 2042,
+      "forks": 238,
+      "watchers": 2042,
+      "open_issues": 37,
+      "size": 37135
+    },
+    "tech_info": {
+      "language": "C++",
+      "languages": {
+        "C++": 6029119,
+        "Cuda": 2462991,
+        "Python": 574249,
+        "CMake": 37574,
+        "Shell": 29106,
+        "C": 11265,
+        "PowerShell": 4466
+      },
+      "license": "Other",
+      "topics": []
+    },
+    "content": {
+      "readme": "<p align=\"center\">\n  <picture>\n    <source media=\"(prefers-color-scheme: dark)\" srcset=\"docs/assets/tela-banner-dark.png\">\n    <source media=\"(prefers-color-scheme: light)\" srcset=\"docs/assets/tela-banner-light.png\">\n    <img alt=\"sfumato tela: bare-metal C++20 and CUDA inference engine for MiniMax-H3 and Ideogram 4.6\" src=\"docs/assets/tela-banner-dark.png\" width=\"100%\">\n  </picture>\n</p>\n\n<h3 align=\"center\">\nBare-metal C++20 and CUDA inference for MiniMax-H3 video &amp; audio, Ideogram 4.6 image editing, and 2D/3D upscaling\n</h3>\n\n<p align=\"center\">\n| <a href=\"#about\"><b>Why tela</b></a> | <a href=\"#benchmarks\"><b>Benchmarks</b></a> | <a href=\"#ideogram-46-dev-t2i--multi-ref-image-editing\"><b>Ideogram 4.6</b></a> | <a href=\"#native-2d3d-upscaling---upscaler--relayvsr--seedvr2\"><b>Upscalers</b></a> | <a href=\"#plato-keys---plato-key--small-qwen3-vl-2b--4b--8b-encoders\"><b>Plato Keys</b></a> | <a href=\"#controlnet---controlnet--control\"><b>ControlNet</b></a> | <a href=\"#visual-showcase\"><b>Showcase</b></a> | <a href=\"#getting-started\"><b>Quickstart</b></a> | <a href=\"docs/cli.md\"><b>CLI &amp; Server Docs</b></a> | <a href=\"https://huggingface.co/sfumato-ai/MiniMax-H3-INT4\"><b>INT4 Weights</b></a> | <a href=\"https://huggingface.co/sfumato-ai/MiniMax-H3-NVFP4\"><b>NVFP4 Weights</b></a> | <a href=\"skills/tela/SKILL.md\"><b>Agent Skill</b></a> | <a href=\"#license\"><b>Enterprise &amp; License</b></a> |\n</p>\n\n> **Supported GPUs:** **NVIDIA RTX 20 / 30 / 40 / 50 series** (`sm_75` Turing / Tesla T4, `sm_86` Ampere, `sm_89` Ada Lovelace, `sm_120` / `sm_121` Blackwell, RTX PRO 6000, and DGX Spark). Release installers ship `sm_86`/`sm_89`/`sm_120` fatbins — build from source with `-DCMAKE_CUDA_ARCHITECTURES=75` (or `native`) for Turing / T4. `sm_80` (A100) is not supported.\n\n*We are shipping like crazy, we will introduce bugs, regression and fix them on the clock - we are in beta, till we hit v1.0.0 do not consider it stable but workable - love you guys 💝*\n\n### Quick Install\n\n```bash\n# Linux (x86_64)\ncurl -fsSL https://raw.githubusercontent.com/sfumato-ai/tela/main/install.sh | sh\n```\n\n```powershell\n# Windows (x86_64, PowerShell)\nirm https://raw.githubusercontent.com/sfumato-ai/tela/main/install.ps1 | iex\n```\n\nInstalls the portable `sm_86`/`sm_89`/`sm_120` release fatbin and runs `tela doctor`. Override with `TELA_VERSION` or `TELA_INSTALL_DIR`. See [Getting Started](#getting-started) for manual archives and ARM64 / DGX Spark source builds.\n\n> [!IMPORTANT]\n> **Commercial & Enterprise Licensing (`BUSL-1.1`):** Free for personal, academic, evaluation, and commercial use under **$1M** in revenue/funding. Using `tela` in production at **>= $1M**, offering a **hosted inference API**, or need **custom CUDA / Blackwell kernels**?\n> **[Book a 15-min licensing call](https://calendly.com/lorenzo-padoan-scrapegraphai/sfumato-ai-license)** · **[enterprise@scrapegraphai.com](mailto:enterprise@scrapegraphai.com)** · [Enterprise Licensing](ENTERPRISE.md) · [BUSL-1.1](LICENSE)\n\n---\n\n## About\n\n**Agents do not connect nodes with wires. They run code.**\n\nMost open-source video and image generation still lives inside Python node graphs built for dragging wires by hand. `tela` is a zero-Python, single-binary C++20 and CUDA engine for [MiniMax-H3](https://huggingface.co/MiniMaxAI/MiniMax-H3) (`Ref2VA`, `FL2VA`, [MiniMax-H3-Image](https://huggingface.co/Comfy-Org/MiniMax-H3-Image), [FastH3 Omni](https://huggingface.co/FastVideo/FastH3-Omni-Comfy), [pi-H3](https://arxiv.org/abs/2611.22287), [Viggle Remake](https://huggingface.co/Viggle/Viggle-Remake)), [Ideogram 4.6 dev](https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy) (text-to-image, typography, and multi-reference image editing), and native 2D/3D upscaling (`RelayVSR`, `SeedVR2`). It ships with predictable CLI flags, an OpenAI-compatible HTTP server, thin ComfyUI nodes, and a task-based [agent skill](skills/tela/SKILL.md).\n\n| Live RTX 4090 CLI HUD · Still | Live RTX 4090 CLI HUD · Video |\n|:---:|:---:|\n| <img src=\"docs/assets/cli-hud-live.gif\" width=\"400\" alt=\"RTX 4090 still Kitty HUD\"> | <img src=\"docs/assets/cli-hud-crush-video.gif\" width=\"400\" alt=\"RTX 4090 video mini-GIF Kitty HUD\"> |\n| 25-step Euler · 6.7 s DiT · 0.8 s decode · inline Kitty preview | 94-frame live mini-GIF across steps 1/6 to 6/6 · 1.4 s decode |\n\n<p align=\"center\">\n  <img src=\"docs/assets/fig_speedup_vs_comfyui.png\" alt=\"ComfyUI 0.45 vs tela Speed and Peak VRAM Across Modalities on RTX 4090\" width=\"100%\">\n</p>\n\nWhat ships in the binary:\n\n- **Faster than ComfyUI 0.45 across every modality:** 2.7×–4.0× faster cold boot and 1.38×–1.60× faster dense **INT8** inference on RTX 4090 (full-fidelity default: `--quant dit=int8 --quant text=int8`), with built-in [Spark](https://arxiv.org/abs/2611.24256) sparse attention and [TeaCache](https://arxiv.org/abs/2411.19108).\n- **Zero-spill CUDA and PTX kernels:** [SageAttention](https://arxiv.org/abs/2410.02367) FP8/INT8, [FlashAttention-2](https://arxiv.org/abs/2307.08691), [",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-12-14T15:02:13.994538"
+  },
+  {
+    "basic_info": {
+      "name": "wsa-next",
+      "full_name": "wesmar/wsa-next",
+      "owner": "wesmar",
+      "description": "WSA-Next: Android 15 for WSA on Windows 11, Windows 10 and ARM64, built from AOSP with Google Play and Linux 6.18. C++23 installer, Bluetooth, NFC, USB devices, Windows Hello fingerprint, SIM/SMS/MMS, root via Windows Hello, Magisk or KernelSU-Next, Vulkan, OpenGL ES 3.1, keymapper, files both ways, ARM translation. Free, MIT, Certum-signed.",
+      "url": "https://github.com/wesmar/wsa-next",
+      "clone_url": "https://github.com/wesmar/wsa-next.git",
+      "ssh_url": "git@github.com:wesmar/wsa-next.git",
+      "homepage": "https://kvc.pl/wsa-next",
+      "created_at": "2026-11-22T22:34:40Z",
+      "updated_at": "2026-12-14T14:56:28Z",
+      "pushed_at": "2026-12-13T15:16:49Z"
+    },
+    "stats": {
+      "stars": 2042,
+      "forks": 116,
+      "watchers": 2042,
+      "open_issues": 56,
+      "size": 2575
+    },
+    "tech_info": {
+      "language": "C++",
+      "languages": {
+        "C++": 2208465,
+        "Python": 124418,
+        "PowerShell": 84865,
+        "Shell": 81982,
+        "C": 36171,
+        "Makefile": 29555,
+        "Java": 14411
+      },
+      "license": "MIT License",
+      "topics": [
+        "android-15",
+        "android-emulator",
+        "android-on-windows",
+        "aosp",
+        "arm64",
+        "bluetooth",
+        "gapps",
+        "google-play",
+        "hyper-v",
+        "kernelsu",
+        "magisk",
+        "nfc",
+        "root",
+        "vulkan",
+        "windows-10",
+        "windows-11",
+        "windows-hello",
+        "windows-subsystem-for-android",
+        "wsa",
+        "wsabuilds"
+      ]
+    },
+    "content": {
+      "readme": "# WSA-Next\n\n<div align=\"center\">\n\n[![WSA-Next: Android 15 on Windows 11 (Full Install, Google Play, ARM64 & Uninstall Demo)](https://img.youtube.com/vi/DkJuwOoKdv4/maxresdefault.jpg)](https://www.youtube.com/watch?v=DkJuwOoKdv4)\n\n*▶ Click above to watch the full install, Google Play, ARM64 and uninstall demo on YouTube (3 min 20 s, 1080p)*\n\n<br><br>\n\n![WSA-Next](images/wsa.webp)\n\n</div>\n\nAndroid 15 for the **Windows Subsystem for Android 2407** host, built from AOSP source\n(`android-15.0.0_r36`, build `BP1A.250505.005.D1`).\n\nMicrosoft ended WSA with Android 13 (`2407.40000.4.0`). The Windows side of WSA\n(`WsaClient`, `WsaService`, the Hyper-V VM and the vendor partition with the\nWindows HALs) still works on current Windows 11, so the Android side can move on by\nitself. WSA-Next replaces the Android **system**, **system_ext**, **product** images\nand the **Linux 6.18.64.1 LTS kernel** (built from Microsoft's `linux-msft-wsl-6.18.y`\nbaseline with Android 15 ACK ports), while keeping Microsoft's Windows host and vendor partition.\n\n> [!IMPORTANT]\n> **New in 0.3.7: KernelSU-Next.** Root from the kernel, next to `0` and Magisk: `su` for the\n> apps you grant it in the official KernelSU-Next app, App Profiles, and modules (metamodules,\n> Zygisk, LSPosed-style frameworks). Its kernel module is built with our kernel and sits unloaded\n> in the signed images until you turn the mode on. See [KernelSU-Next mode](#kernelsu-next-mode).\n\n**Download:** `WSA-Next.msi` (installer) or `WSA-Next.zip` (portable) from the [latest release](https://github.com/wesmar/wsa-next/releases/latest). What changed, for the app and for the Android image separately: [CHANGELOG.md](CHANGELOG.md).\n\n## Quick start\n\nNew to WSA? These are the steps and the commands, as they are typed. Run `WSA-Next.msi` (or\nunpack `WSA-Next.zip`); it installs `WSA-Next.exe` and its 20 language files into\n`C:\\Program Files\\WSA-Next`, and `WSA-Next.exe` fetches the Android 15 images on its own.\n\nIt needs 64-bit Windows 11, version 21H2 or newer: 26H2 is the current release it is tested on,\nand current Windows Insider builds work as well. Still on Windows 10 (version 2004 or newer)? A\nseparate, legacy build installs the same Android release:\n[WSA-Next for Windows 10](https://github.com/wesmar/wsa-next/releases/tag/windows10).\nWindows on ARM (Snapdragon X)? Get `WSA-Next-arm64.msi` from the experimental\n[ARM64 preview](https://github.com/wesmar/wsa-next/releases/tag/arm64-preview). Android starts\nand runs 64-bit apps on Snapdragon X. Apps with native code need an `arm64-v8a` build.\nShare test results in [Discussion #24](https://github.com/wesmar/wsa-next/discussions/24).\n\n**1. Install.** Run `WSA-Next.msi`, then press **Install** in WSA-Next. Windows asks for administrator rights;\nWSA-Next may ask to turn on developer mode and the Virtual Machine Platform (then Windows\nrestarts once). When it is done, Android apps open as normal Windows windows.\n\n**The first start takes a few minutes - that is normal.** Android sets itself up the way a new\nphone does: it prepares every preinstalled app and its user data, so the fans may spin for a\nwhile. In the WSA settings, **Apps** shows \"0 apps found\" until Android has started, and the\napps then appear one by one (YouTube, the largest, comes last) - in the list and in the Start\nmenu. Later starts take seconds.\n\n**Register the PC with Google once.** For Google, a new WSA-Next installation is a new device\nthat is not certified, and Google Play works fully only after the device is registered. WSA-Next\nmakes that a 30-second job: as soon as Play services have the device's ID, WSA-Next shows the\nWindows notification **\"Register this PC with Google Play\"**. Click it: the ID goes to the\nWindows clipboard and <https://www.google.com/android/uncertified> opens in your Windows\nbrowser. Sign in with your Google account, paste the ID, press **Register**. The notification\ncomes back after every start until you have clicked it. The same is always at hand: the\n**Register…** button in the window's **This PC** card (row **Google Play**), **Android › Google Play › Register\nwith Google Play…**, the menu of WSA-Next's notification-area icon, or\n`WSA-Next.exe register`. When Android has not handed the ID over yet, WSA-Next starts it and\nopens the page as soon as the ID arrives.\n\nIf Google accepts the ID but the certification screen persists, choose **Android › Google Play › Refresh\nGoogle Play check** or run `WSA-Next.exe refresh-google-play`. Then open Play Store so it checks\nwith Google again. This refresh clears the two cached verdict files and has Play services check\nin with Google at once. On their own they check in only every 6.5 days, and a registration\nreaches the device only at a check-in, so without it Play Store could keep refusing a registered\nID for days (#136). The device ID and your sign-in stay as they are. If Games, Books or Kids in\nPlay Store still say \"Authentication is required\", remove the Google account in Android's\nsettings and sig",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-12-14T15:02:15.310562"
+  },
+  {
+    "basic_info": {
+      "name": "cpp-3d-styles",
+      "full_name": "petergpt/cpp-3d-styles",
+      "owner": "petergpt",
+      "description": "Explore 630 animation styles and 15 longer films. Find a look, study a shot and adapt the C++ to a new scene.",
+      "url": "https://github.com/petergpt/cpp-3d-styles",
+      "clone_url": "https://github.com/petergpt/cpp-3d-styles.git",
+      "ssh_url": "git@github.com:petergpt/cpp-3d-styles.git",
+      "homepage": "https://cpp-3d-styles.petergostev.chatgpt.site/",
+      "created_at": "2026-12-11T16:31:45Z",
+      "updated_at": "2026-12-14T14:59:00Z",
+      "pushed_at": "2026-12-12T23:04:18Z"
+    },
+    "stats": {
+      "stars": 1555,
+      "forks": 180,
+      "watchers": 1555,
+      "open_issues": 2,
+      "size": 46161
+    },
+    "tech_info": {
+      "language": "C++",
+      "languages": {
+        "C++": 32149824,
+        "Python": 921681,
+        "HTML": 301683,
+        "JavaScript": 144846,
+        "Shell": 142147,
+        "Metal": 41249,
+        "CSS": 39481,
+        "Objective-C++": 16172,
+        "C": 11605,
+        "Makefile": 729
+      },
+      "license": "MIT License",
+      "topics": []
+    },
+    "content": {
+      "readme": "# C++ 3D Styles\n\n**[Browse all 630 styles on ChatGPT Sites](https://cpp-3d-styles.petergostev.chatgpt.site/)** · [Explore 15 longer films](films/README.md) · [Watch the 20-second demo](https://github.com/petergpt/cpp-3d-styles/releases/download/v1.0.0/demo.mp4)\n\nCoding agents are surprisingly good at making 3D films with C++. They can model a scene, light it, animate it and render every frame. Because the scene is code, you can change the timing of one movement and keep everything else in the shot.\n\nEach style comes with a six-second film, a short recipe for the look and the C++ that made it.\n\n[![The style viewer zooms in on a rainy street. A tram passes and its headlamp ripples across the road.](docs/viewer.webp)](https://github.com/petergpt/cpp-3d-styles/releases/download/v1.0.0/demo.mp4)\n\n## Inside the films\n\n[**Night Shift · 13 short films**](films/night-shift/README.md) runs for 23 minutes and 44 seconds. In one film a conductor has to keep the orchestra together while somebody unwraps a sweet. In another, a dog chases a ball through five paintings. [Pick a film](films/night-shift/README.md#the-films) to download the MP4, find a shot in the edit and see the C++ that draws it and plays the score.\n\n[<img src=\"films/night-shift/film02/frame.jpg\" width=\"32%\" alt=\"Automatic. A hotel floor polisher is surrounded by autumn leaves.\">](films/night-shift/film02/README.md) [<img src=\"films/night-shift/film11/frame.jpg\" width=\"32%\" alt=\"Bread. A scored loaf steams on the baker’s table.\">](films/night-shift/film11/README.md) [<img src=\"films/night-shift/film16/frame.jpg\" width=\"32%\" alt=\"The Trespasser. A wire walker crosses high above Manhattan.\">](films/night-shift/film16/README.md)\n\n[**Twelve Steps from the Sea**](films/twelve-steps-from-the-sea/README.md) follows Mei back to Hong Kong at ninety with a map she drew at seven. The sea has moved. Explore all 20 shots, the camera moves and the score. You can render the night market with sound on a Mac or Linux machine.\n\n[**Parkour**](films/parkour/README.md) reconstructs a five-shot sequence from WWDC24. The picture turns from full colour to clay and architectural linework while the camera keeps moving. Build both versions in C++. The optional 4K comparison uses a local copy of the original clip.\n\n## Make a film with your agent\n\nGive your agent the link and a story. Try this prompt or swap in your own idea.\n\n```text\nOpen https://github.com/petergpt/cpp-3d-styles\nRead AGENTS.md and follow the Code to Video (C++) skill.\n\nMake a 12-second film. The last ferry has just left. We see its\nlights receding in a puddle on the pier. A bicycle wheel rolls\nup and stops. Hold for a beat. The lights come back.\n\nSuggest up to three styles and recommend one. Once I choose,\nadapt its C++ to this story. Test the reflection in motion,\nrender and review the film, then give me the MP4 and editable C++.\n```\n\n## What the agent does\n\n1. **Finds a look.** It suggests a few styles and explains how each would change the feel of the film.\n2. **Builds your scene.** Say you pick **#503 · Wet streets at night**. The agent studies the code behind the tram’s reflection in the demo above and adapts it to the ferry lights on the pier.\n3. **Tests the shot in motion.** It renders a short preview. Can you tell the ferry is coming back without ever seeing the boat?\n4. **Finishes the film.** It renders the frames, assembles the MP4, reviews the result and gives you the code so you can direct another take.\n\nAlready have a look in mind? Pick a clip in the [viewer](https://cpp-3d-styles.petergostev.chatgpt.site/), click **Copy recipe** and paste it into your prompt instead of asking for suggestions.\n\n## The skill and the library\n\n- **[Code to Video (C++) skill](skills/code-to-video-cpp/SKILL.md)** guides the agent through choosing a style, adapting the code and reviewing the film. [Download the skill (33 MB)](https://github.com/petergpt/cpp-3d-styles/releases/download/v1.0.0/code-to-video-cpp.zip) to attach it to a chat.\n- **[Style library](https://cpp-3d-styles.petergostev.chatgpt.site/)** lets you watch all 630 films and copy their recipes. [Download the offline library (1.1 GB)](https://github.com/petergpt/cpp-3d-styles/releases/download/v1.0.0/cpp-3d-styles.zip) to keep the films, skill and source code together.\n\n[Agent instructions](AGENTS.md) · [Render a frame yourself](docs/maintainers.md#render-a-frame-yourself)\n\n## Licence\n\nThe [MIT licence](LICENSE) covers the code, viewer, skill, recipes, examples, documentation and [original films, frames and soundtracks](films/README.md#licence). Include the copyright and permission notice when distributing copies or substantial portions. Third-party material, including Apple’s footage and audio, is excluded.\n\nThe [earlier MIT-0 grant](https://github.com/petergpt/cpp-3d-styles/blob/eaf95cbd064ae80239eb92606503886857b27d9c/LICENSE) remains available for the material previously released under it.\n",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-12-14T15:02:16.626972"
+  },
+  {
+    "basic_info": {
+      "name": "KuroCat",
+      "full_name": "chanke17/KuroCat",
+      "owner": "chanke17",
+      "description": "KuroCat — Free open-source native desktop cat pet & OBS overlay (Bongo Cat alternative, Swift/C++, 802 KB)｜开源免费原生桌面萌猫（全平台 macOS·Win·Linux·UOS / 2.5D转头捕猎 / 数位板 / OBS透明绿幕 / 在线皮肤工坊 / 零按键上传）",
+      "url": "https://github.com/chanke17/KuroCat",
+      "clone_url": "https://github.com/chanke17/KuroCat.git",
+      "ssh_url": "git@github.com:chanke17/KuroCat.git",
+      "homepage": "https://kurocat.cc/",
+      "created_at": "2026-11-23T01:06:18Z",
+      "updated_at": "2026-12-14T14:56:09Z",
+      "pushed_at": "2026-12-14T08:28:58Z"
+    },
+    "stats": {
+      "stars": 1150,
+      "forks": 137,
+      "watchers": 1150,
+      "open_issues": 29,
+      "size": 14601
+    },
+    "tech_info": {
+      "language": "C++",
+      "languages": {
+        "C++": 2661308,
+        "Swift": 1395538,
+        "JavaScript": 558358,
+        "HTML": 352386,
+        "CSS": 113717,
+        "Python": 84412,
+        "Shell": 46733,
+        "Batchfile": 1491,
+        "CMake": 672
+      },
+      "license": "MIT License",
+      "topics": [
+        "bongo-cat",
+        "bongo-cat-alternative",
+        "cpp",
+        "desktop-companion",
+        "desktop-pet",
+        "drawing-tablet",
+        "kurocat",
+        "linux",
+        "macos",
+        "mcp",
+        "mcp-server",
+        "native-app",
+        "obs",
+        "obs-overlay",
+        "open-source",
+        "streamer-tools",
+        "swift",
+        "uos",
+        "vtuber",
+        "windows"
+      ]
+    },
+    "content": {
+      "readme": "<p align=\"center\">\n  <img src=\"assets/readme/hero.svg\" width=\"100%\" alt=\"KuroCat — a tiny native black cat that types, mouses and games right along with you. macOS, Windows, Linux / UOS.\">\n</p>\n\n<p align=\"center\">\n  <a href=\"https://github.com/chanke17/KuroCat/releases/latest\"><img src=\"https://img.shields.io/github/v/release/chanke17/KuroCat?style=flat-square&color=16161A&label=Release\" alt=\"Latest Release\"/></a>\n  <a href=\"https://github.com/chanke17/KuroCat/releases\"><img src=\"https://img.shields.io/github/downloads/chanke17/KuroCat/total?style=flat-square&color=16161A&label=Downloads\" alt=\"Total Downloads\"/></a>\n  <a href=\"https://github.com/chanke17/KuroCat/stargazers\"><img src=\"https://img.shields.io/github/stars/chanke17/KuroCat?style=flat-square&color=16161A&label=Stars\" alt=\"GitHub Stars\"/></a>\n  <a href=\"LICENSE\"><img src=\"https://img.shields.io/github/license/chanke17/KuroCat?style=flat-square&color=16161A\" alt=\"MIT License\"/></a>\n  <a href=\"https://signpath.io/\"><img src=\"https://img.shields.io/badge/Code%20Signing-SignPath.io-16161A?style=flat-square\" alt=\"Code Signing by SignPath.io\"/></a>\n</p>\n\n<p align=\"center\">\n  <b>English</b> · <a href=\"README.zh-CN.md\">简体中文</a> · <a href=\"README.ru.md\">Русский</a>\n  <br/>\n  <a href=\"https://github.com/chanke17/KuroCat/releases/latest\"><b>Download</b></a> ·\n  <a href=\"https://kurocat.cc/en/download/\">Official Download Center</a> ·\n  <a href=\"https://kurocat.cc/en/\">Live demo</a> ·\n  <a href=\"https://workshop.kurocat.cc/\">Skin Workshop</a> ·\n  <a href=\"https://workshop.kurocat.cc/#plugins\">Plugin Market</a> ·\n  <a href=\"https://kurocat.cc/obs-guide/\">OBS guide</a>\n</p>\n\n<br/>\n\n<p align=\"center\">\n  <img src=\"assets/demo_typing.gif\" width=\"32%\" alt=\"The cat types along as you press keys; pressed keys pop up as keycaps\"/>\n  <img src=\"assets/demo_hunting.gif\" width=\"32%\" alt=\"Shake the mouse fast and the cat enters hunting mode with big round eyes\"/>\n  <img src=\"assets/demo_combo.gif\" width=\"32%\" alt=\"Typing while dragging the mouse; a third key is pressed with the hind paw\"/>\n</p>\n<p align=\"center\"><sub><b>Typing</b> — every key you press, it presses &nbsp;·&nbsp; <b>Hunting</b> — shake the mouse for boba eyes &nbsp;·&nbsp; <b>Combo</b> — 3 keys? it uses a hind paw</sub></p>\n\n---\n\nKuroCat is a black cat that sits on your desktop in front of a tiny keyboard and mouse. It mirrors **what your hands are doing in real time**: keys, combos, mouse movement, even inside full-screen games. It is a native app on every platform, so it stays small, light, and private. Streamers use it as a transparent OBS overlay; everyone else just likes the company.\n\n## Why KuroCat\n\n| | KuroCat | Electron / web-based pets |\n| :--- | :--- | :--- |\n| **Size** | **~1.7 MB** single dependency-free Windows `.exe` | 80 MB – 150 MB+ (bundled Chromium) |\n| **Resources** | Native Swift / C++17, adaptive 30/20/10 fps idle throttling | Heavy background renderer process |\n| **In-game input** | **True NKRO hardware capture**, works in DirectX / Vulkan games | Often blocked by IME, game focus, or UAC |\n| **Animation** | Live2D-style spherical head tracking, hunting boba eyes, long-cat drag | Static sprite swaps |\n| **Skins & AI** | Online [2.5D Skin Workshop](https://workshop.kurocat.cc/) + [AI MCP Server](mcp/README.md) | Manual image / asset editing |\n| **Privacy** | **100% local in-memory processing**, zero keystroke logging | Closed-source or telemetry-heavy |\n\n## How it works\n\n<p align=\"center\">\n  <img src=\"assets/readme/how-it-works.svg\" width=\"100%\" alt=\"On each platform KuroCat reads hardware input (IOHIDManager + CGEventTap on macOS, Raw Input on Windows, XInput2 + evdev on Linux) and draws it with a native renderer (CoreGraphics, GDI+, GTK3/Cairo) into a transparent overlay. Everything stays in local memory.\">\n</p>\n\n- **macOS** — dual-layer `IOHIDManager` (kernel HID) + `CGEventTap`, unaffected by IME switching. Handles held `WASD`, combos, standalone modifiers (`⌘ ⇧ ⌥ ⌃ Fn`), arrow keys and `F1–F12`.\n- **Windows** — `Raw Input API (RIDEV_INPUTSINK)` hardware scan codes, so keystrokes and mouse micro-movements still register inside DirectX / Vulkan games.\n- **Linux & UOS / Kylin** — dual-layer `XInput2` + kernel `evdev`. **Works without `sudo` on UOS / Deepin / Ubuntu X11**; on Wayland, `.deb` automatically installs a session-scoped `udev` `uaccess` rule (or run `bash install.sh --with-input-access`).\n\n## What it does\n\n- **2.5D head tracking** — head, ears, eyes and whiskers turn toward your cursor with spherical perspective. Keyboard and mouse face the cat, matching a left-hand-keyboard / right-hand-mouse posture.\n- **Hunting mode** — shake the mouse fast: pupils dilate into big round boba eyes, the cat crouches and its tail wags faster.\n- **Hind paw & tail** — hold 3 keys and it lifts a hind paw to press the extra one; hold 4 and the tail joins in.\n- **Keyboard marquee** — a comet-like RGB chase light sweeps across the keyboard, faster and longer with more keys held (toggleable).\n- **Mec",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-12-14T15:02:17.918327"
+  },
+  {
+    "basic_info": {
+      "name": "Evihcra",
+      "full_name": "Henglie/Evihcra",
+      "owner": "Henglie",
+      "description": "不压缩包 Evihcra：生成更大的标准压缩包，不填充无效数据。C++ / Win32 + GDI+ / CLI。",
+      "url": "https://github.com/Henglie/Evihcra",
+      "clone_url": "https://github.com/Henglie/Evihcra.git",
+      "ssh_url": "git@github.com:Henglie/Evihcra.git",
+      "homepage": null,
+      "created_at": "2026-11-28T11:45:22Z",
+      "updated_at": "2026-12-14T12:47:29Z",
+      "pushed_at": "2026-12-13T11:51:24Z"
+    },
+    "stats": {
+      "stars": 1062,
+      "forks": 63,
+      "watchers": 1062,
+      "open_issues": 12,
+      "size": 6493
+    },
+    "tech_info": {
+      "language": "C++",
+      "languages": {
+        "C++": 445429,
+        "Python": 292970,
+        "Objective-C++": 64406,
+        "Kotlin": 25269,
+        "CMake": 10981,
+        "PowerShell": 3012,
+        "C": 827
+      },
+      "license": "Apache License 2.0",
+      "topics": [
+        "7z",
+        "anti-compression",
+        "archiver",
+        "cli",
+        "compression",
+        "cpp",
+        "deflate",
+        "educational",
+        "encryption",
+        "gdi-plus",
+        "huffman-coding",
+        "lzma2",
+        "win32",
+        "zip",
+        "zip64"
+      ]
+    },
+    "content": {
+      "readme": "<p align=\"center\"><b>简体中文</a> · <a href=\"README_ZH_TW.md\">繁體中文</a> · <a href=\"README_JA.md\">日本語</a> · <a href=\"README_KO.md\">한국어</a> · <a href=\"README_EN.md\">English</a> · <a href=\"README_FR.md\">Français</a> · <a href=\"README_RU.md\">Русский</a> · <a href=\"README_AR.md\">العربية</a> · <a href=\"README_TR.md\">Türkçe</a></p>\n\n<p align=\"center\"><img src=\"docs/images/icon.png\" width=\"112\" height=\"112\" alt=\"不压缩包图标\" /></p>\n\n<h1 align=\"center\">不压缩包 · Evihcra</h1>\n\n<p align=\"center\"><b>把文件压得更大，还能正常解压。</b><br/>不塞无效数据，使用标准归档格式。纯本地运行，原生 Windows 界面，支持命令行。</p>\n \n## 📥 下载\n\n- GitHub Releases：[v0.1.4](https://github.com/Henglie/Evihcra/releases/tag/v0.1.4)\n- Windows x64 / x86 / ARM64、Linux x64 CLI、macOS Universal、Android 测试包；完整包均由 Evihcra 自己编码，前五包约 **10 MiB**。Android 三架构 APK 本身超过 10 MiB，完整包约 **24 MiB**；附 `SHA256SUMS.txt`。构建状态见 [Actions](https://github.com/Henglie/Evihcra/actions/workflows/macos.yml)。\n- 百度网盘下载：[https://pan.baidu.com/s/1EH207Hm-uszWzZke2Tq7gg?pwd=0000](https://pan.baidu.com/s/1EH207Hm-uszWzZke2Tq7gg?pwd=0000)\n- 夸克网盘下载：[https://pan.quark.cn/s/886145399d4d](https://pan.quark.cn/s/886145399d4d)\n\n<p align=\"center\"><img src=\"docs/images/main-dark.png\" width=\"96%\" alt=\"不压缩包深色界面：三个文件以目标 300% 生成 ZIP\" /></p>\n\n## ✨ 它能做什么\n\n- 把文件或文件夹生成 **比原始数据更大的压缩包**，让普通解压软件（如：winrar、7z、360解压、winzip、好压、快压）正常还原原文件。\n- 输入目标比例（例如 `300%`）或目标体积（例如 `10 MiB`），先预估产物大小和实际可达结果，再生成文件。\n- 勾选“最大化”，让当前编码模板尽量发挥“低效率”：DEFLATE 每字节一个块、每块用 RFC 1951 允许的最宽动态表头，原始流约 **28950%**（GZIP 多 Member 串联约 **31000%**）；XZ 每字节一个带 SHA-256 校验的 4 过滤器独立 Stream，约 **11200%**；7z LZMA2 每字节一个 LZMA 编码块，约 **1200%**；Bloatli 11 级渐近可达 **96250%**；BZip2 每字节 6 组多米诺链码表，约 **522300%**（详见 [压缩率上下限数学证明](docs/BOUNDS_PROOF.md)）。\n- 流式读写与加密，默认不设输入、输出大小或块数上限；大 ZIP 自动使用 ZIP64。\n- 创建 ZIP、7z、gzip、zlib、XZ，以及目录用的 TAR 组合格式。\n- 使用 ZIP AES-128/192/256、ZipCrypto 或 7z AES-256 保护内容。\n- CLI 提供预估、生成、JSON 输出和严格误差容限，便于脚本与 AI 调用。\n- docx / xlsx / pptx 可以重编码内部 ZIP，保留文档部件内容，继续以原文档格式打开。\n- 界面和 CLI 支持中、日、韩、英、法、俄、阿、土八语言；阿拉伯语提供 RTL 布局。\n\n可以拿来研究编码开销、构造归档测试样本、做哈夫曼编码实验，也可以只是拖几个文件进去，看看它到底能膨胀成什么样。\n\n文件是真的会变大，磁盘空间也是真的会占用。😂\n\n## 🚀 怎么用\n\n1. 打开 **Evihcra.exe**。\n2. 点“添加文件”或“添加文件夹”，也可以直接拖入窗口。\n3. 在右侧选择格式、目标（支持按 `%` 比例或按 `B` / `KiB` / `MiB` / `GiB` / `KB` / `MB` / `GB` 目标体积）和密码保护方式。\n4. 在底部选择一个尚不存在的输出文件。\n5. 点 **“预估体积”**，查看原始大小、产物大小和实际比例。\n6. 点 **“生成不压缩包”**，完成后打开输出目录，用普通解压软件解压。\n\n原始文件不会被修改，已有输出文件不会被覆盖。“取消”会停止当前任务；只有完整完成的产物才会提交到目标位置。\n\n## 📐 300% 是多大？\n\n本项目的比例定义为：\n\n**比例 = 最终归档大小 ÷ 原始文件总大小 × 100%**\n\n`300%` 就是压成大约三倍大。没写反，数字越大，反向压缩效果越明显。最终大小包括容器目录、校验和加密等必要开销；空文件夹不增加分母。所有原始文件均为空时，比例显示为“不适用”。\n\n随包保留的 0.1.0 演示：三个文件合计 **208,484 字节**，目标 `300%`，得到 **625,491 字节**的 ZIP，实际比例 **300.019%**。0.1.1 改进码表组合与多文件误差分配，同样输入可得到 **625,452 字节，正好 300%**。两份产物解压内容一致。\n\n![三个演示原文件与 demo-300.zip 的归档属性](docs/images/demo-result.png)\n\n图中的“打包大小”是压缩数据本身；这里的比例按完整 ZIP 文件计算，包含目录等必要开销。\n\n目标值可能不能精确达到，因为码长和有效数据块数量是离散的。界面会显示实际结果；严格限制误差时使用 CLI 的 `--tolerance`，单位为百分点。例如 `--tolerance 0.1` 表示误差最多 ±0.1 个百分点，超出即在创建前失败。\n\n## 📦 支持的格式\n\n| 格式 | 输入范围 | 编码 | 密码保护 |\n|---|---|---|---|\n| ZIP | 多文件、目录、空文件与空目录 | DEFLATE | AES-128/192/256 AE-2 / ZipCrypto |\n| 7z | 多文件、目录、空文件与空目录 | DEFLATE / LZMA2 | 7z AES-256 |\n| gzip / zlib | 单文件 | DEFLATE | 无 |\n| XZ | 单文件 | LZMA2 | 无 |\n| br / tar.br | 单文件 / 多文件与目录 | Bloatli（标准 Brotli 流） | 无 |\n| tar.gz / tar.zlib / tar.xz | 多文件、目录 | TAR + 对应编码 | 无 |\n| docx / xlsx / pptx | 一个已有的对应 Office 文档 | 内部 ZIP 成员重编码，不再套一层 ZIP | 无 |\n\n- 中文文件名受支持。gzip、zlib、XZ 的目录输入请选择对应 TAR 组合。\n- ZIP 密码目前限可打印 ASCII，避免不同解压器的密码编码差异。**中文密码请选择 7z AES-256**；加 `--encrypt-header` 可同时加密文件名（仅 7z AES-256，默认关闭）。\n- ZipCrypto 是弱旧式兼容保护；7z 默认只加密文件数据，文件名默认可见（加 `--encrypt-header` 可隐藏）。只有空条目的 7z 不能开启数据加密。\n- RAR 仍在独立开源研究中，当前没有 RAR 创建能力，也不调用外部 WinRAR。\n- Office 模式保留 XML、媒体、关系等所有部件的原始字节，比例分母是输入文档文件大小。本机 Word / Excel / PowerPoint 16.0 实际打开通过；WPS 待实机验收。带数字签名或 ZIP 加密的文档不在当前重编码范围。\n\n### Bloatli 等级\n\nBloatli 是项目的 C++ 膨胀编码器，输出单个 RFC 7932 Brotli 流。等级沿用 Google Brotli 的 0–11 范围和默认值 11。数值越高，编码器允许的膨胀越大。Google Brotli、Evihcra 自带的解码器均可解压。[Brotli 格式规范](https://www.rfc-editor.org/rfc/rfc7932.html)\n\n| 等级 | 编码行为 |\n|---|---|\n| 0 | 将字面量集中写入紧凑元块，适合最小膨胀。 |\n| 1–7 | 依次以输入流的 2、4、8、16、32、64、128 倍为目标，取模板可表示的近似值。 |\n| 8 | 每字节一个元块，完整描述实际查询的字面量表和命令表，渐近 627.125 倍。 |\n| 9 | 在 8 级基础上使用内置词典。186 种字节可用词典引用，适合的输入渐近可达 795 倍。 |\n| 10 | 完整描述三张必需表，任意内容渐近 959.875 倍。 |\n| 11 | 完整写表并使用词典，任意内容保底同 10 级，适合的输入渐近可达 962.5 倍。 |\n\n无资源限制时，11 级最大化达到无填充规则下的精确上界。规则排除可跳过的元数据、中间空元块和尾随数据。每个命令和每次实际复制都须产生正文，被忽略的复制长度不得携带附加位。额外声明的码表和块类型必须在该元块内参与正文解码。编码器比较窗口与词典引用的总位数，必要时单独写出唯一的流结束标志。最大字节数取决于正文内容及位置。\n\n10–11 级允许完整描述当前元块只解析而不查询的必需表。小文件、空文件、无法通过词典表示的字节或块数限制可能使相邻等级产生相同大小。目录的编码倍率按 TAR 流计，CLI 的 `ratio_percent` 始终按原始文件总大小计。\n\n```sh\nevihcra-cli create data.bin -o data.bin.br -q 8\nevihcra-cli test data.bin.br\nevihcra-cli decompress data.bin.br -o restored.bin\nevihcra-cli create folder -o folder.tar.br --quality=11\nevihcra-cli decompress folder.tar.br\ntar -xf folder.tar\n```\n\nCLI 在没有显式目标时按所选等级生成。可配合 `--target` 与 `--tolerance` 指定目标百分比，或配合 `--target-size` 与 `--size-tolerance` 指定目标体积。裸 `.br` 只保存内容，恢复文件名来自去掉 `.br` 的输入名或 `-o`。解码器会检查完整流和结束位置；Brotli 格式本身没有内容校验和。Linux 桌面打开器支持在文件管理器中双击、选择恢复位置，并将保存好的 TAR 交给系统归档管理器。[构建与桌面安装](CONTRIBU",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-12-14T15:02:19.208590"
+  },
+  {
+    "basic_info": {
+      "name": "Hookshot",
+      "full_name": "ItsNotRexed/Hookshot",
+      "owner": "ItsNotRexed",
+      "description": "Hookshot Is A Native PC Recompilation Of The Switch 2 Ocarina Of Time Remake",
+      "url": "https://github.com/ItsNotRexed/Hookshot",
+      "clone_url": "https://github.com/ItsNotRexed/Hookshot.git",
+      "ssh_url": "git@github.com:ItsNotRexed/Hookshot.git",
+      "homepage": "",
+      "created_at": "2026-11-20T20:06:20Z",
+      "updated_at": "2026-12-14T14:07:57Z",
+      "pushed_at": "2026-11-27T23:45:35Z"
+    },
+    "stats": {
+      "stars": 919,
+      "forks": 54,
+      "watchers": 919,
+      "open_issues": 23,
+      "size": 99155
+    },
+    "tech_info": {
+      "language": "C++",
+      "languages": {
+        "C++": 11193995,
+        "Python": 10556055,
+        "C": 7637419,
+        "C#": 333462,
+        "Shell": 92781,
+        "JavaScript": 61004,
+        "Astro": 26262,
+        "CSS": 17143,
+        "TypeScript": 13898,
+        "GLSL": 8427,
+        "CMake": 6833,
+        "PowerShell": 4574,
+        "MDX": 4368,
+        "Dockerfile": 2022,
+        "HLSL": 1807,
+        "Batchfile": 716
+      },
+      "license": "GNU General Public License v3.0",
+      "topics": []
+    },
+    "content": {
+      "readme": "<h1 align=\"center\">\n  <br>\n  <a>\n  <img src=\"assets/hookshot.png\" alt=\"Hookshot\" width=\"200\">\n</a>\n\n  <br>\n  <b>Hookshot</b>\n  <br>\n</h1>\n\n<h4 align=\"center\">The Legend of Zelda: Ocarina of Time (Nintendo Switch 2) running natively on Windows & Linux, with no emulator.\n</h4>\n\n\n<p align=\"center\">\n  <a href=\"#features\">Features</a> |\n  <a href=\"#project-status\">Status</a> |\n  <a href=\"#install-and-play\">Install and play</a> |\n  <a href=\"#in-game-menu\">In-game menu</a> |\n  <a href=\"#mods\">Mods</a> |\n  <a href=\"#save-editor\">Save editor</a> |\n  <a href=\"#if-something-goes-wrong\">Problems</a> |\n  <a href=\"#build-from-source\">Build from source</a> |\n  <a href=\"#how-it-works\">How it works</a> |\n  <a href=\"#want-to-help\">Want to help?</a> |\n  <a href=\"#credits\">Credits</a> |\n  <a href=\"#license\">License</a>\n</p>\n\n[Documentation](docs/README.md) · [Common issues and answers](docs/common-issues.md) · [Report a bug](https://git.notrexed.dev/Hookshot/Hookshot/issues/new/choose)\n\nHookshot is a static recompilation. The game's code is translated to C and compiled into a Windows or Linux program,\nthe console's system software is reimplemented, and the Switch 2 graphics are rebuilt on Vulkan. All of this happens\n**on your PC, from your own copy of the game**.\n<br>\n\n> [!WARNING]\n> Some users report the file in releases to be a Trojan - it is not. Feel free to run it through any antivirus software\n\n\nDiscord: https://discord.gg/rexed\n<br>\n\n> [!IMPORTANT]\n> This repository **does not contain the game, keys or an executable**, and it does not explain how to get them. You\n> need your own copy. Everything the build creates (`hookshot.exe`, the generated code, the shader caches and your\n> saves) comes from your game and stays on your PC. Never share those files.\n\n## Features\n\n**Runs natively**\n- The game's own code, translated to C and compiled for your PC: no emulator. Windows (Hookshot Builder, one setup\n  file) and Linux and Steam Deck (one AppImage).\n- High frame rates (60, 90, 120, 144, 165, 240 or uncapped, and 30), with the game kept at real-time speed.\n- Any screen shape: ultrawide, 16:10 and 4:3, with the HUD at the screen's edges or in the middle 16:9.\n\n**Graphics**\n- Upscaling and anti-aliasing: NVIDIA DLSS and DLAA, AMD FSR 4 and FSR 3.1, Intel XeSS, or none.\n- Frame generation: DLSS Frame Generation (up to what your card allows) and FSR 3.1 frame generation on every GPU, with\n  the HUD kept still.\n- Render and output resolution, view distance (foliage, detail, grass, shadows), shadow resolution, anisotropic\n  filtering, HDR, CRT monitor and TV filters, and a fullscreen monitor choice.\n- An FPS counter with a frame-time graph and a details page; <kbd>F12</kbd> saves a screenshot.\n\n**Mods and saves**\n- [**Mods**](#mods): RomFS mods, ExeFS code patches and Atmosphère cheats, in the emulators' folder layout. Turn them\n  on and off and put them in order on the in-game **Mods** tab or the Builder's **Mods + Editor** page. Mods that each\n  grow files load together.\n- [**Save editor**](#save-editor): the Builder's **Mods + Editor** page edits your save: stats, inventory, story\n  progress and every save entry, with a backup each time it saves.\n- In-game tools on the **Debug** tab: the inventory editor, rupees, teleport, travel, switch age, free camera, no-clip\n  flight, set time and more.\n- Saves are backed up outside the game folder at every start and as you save, and come back if they go missing.\n\n**Controls**\n- Controllers and keyboard and mouse, with every control remappable (the ocarina notes too) and mouse look.\n- Motion aiming with a controller's gyroscope, an item wheel, and item cycling.\n- One Vibration setting for every controller: a DualSense on a USB cable plays the game's fine haptics through its voice\n  coils, and Switch controllers get their own HD rumble.\n- **NFC**: amiibo from your own dumps.\n\n**Everything else**\n- An in-game menu (<kbd>F1</kbd>) drawn in the game's own style, in several languages.\n- Audio output device choice, and a microphone test with level and gain for the ocarina.\n- Crash reports from the game's own window, with your graphics card filled in.\n\n## Project status\n\nExperimental. Players have reported on many PCs, from Kokiri Forest to the dungeons: the table says what works and\nwhat does not yet. Open problems are collected in tracking issues, linked below.\n\n| What | Status |\n|---|---|\n| Kokiri Forest: reaching gameplay and walking around | ✅ Works |\n| Sound, controller, keyboard and saves | ✅ Works |\n| In-game menu, frame generation and upscaling | ✅ Works |\n| Flicker (the picture flashing too bright while moving) | ✅ Fixed in v2.0.2 (#645) |\n| Ground fog vanishing when looking down | ✅ Fixed in v2.0.2 (#638) |\n| Models with missing pieces (doors, fences, parts of trees) | ✅ Fixed where tested, more play needed |\n| Stutter when entering new areas | ⚠️ Still happens the first time you visit a place. The next visits are smooth |\n| Performance | ⚠️ Depends on the PC: some reach a steady 60 fps,",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-12-14T15:02:20.494500"
+  },
+  {
+    "basic_info": {
+      "name": "Cabbird",
+      "full_name": "CabbirdAP/Cabbird",
+      "owner": "CabbirdAP",
+      "description": "《蓝色星原: 旅谣》插件平台 | AzurPromilia plugin platform",
+      "url": "https://github.com/CabbirdAP/Cabbird",
+      "clone_url": "https://github.com/CabbirdAP/Cabbird.git",
+      "ssh_url": "git@github.com:CabbirdAP/Cabbird.git",
+      "homepage": "https://cabbird.com",
+      "created_at": "2026-11-26T09:03:30Z",
+      "updated_at": "2026-12-14T14:52:36Z",
+      "pushed_at": "2026-12-14T14:27:49Z"
+    },
+    "stats": {
+      "stars": 895,
+      "forks": 138,
+      "watchers": 895,
+      "open_issues": 77,
+      "size": 21077
+    },
+    "tech_info": {
+      "language": "C++",
+      "languages": {
+        "C++": 10055774,
+        "HTML": 147761,
+        "C": 136134,
+        "CMake": 78977,
+        "PowerShell": 49068,
+        "Python": 44116,
+        "HLSL": 12061,
+        "Lua": 9706,
+        "Batchfile": 3903,
+        "Assembly": 2179,
+        "JavaScript": 1500
+      },
+      "license": "GNU Affero General Public License v3.0",
+      "topics": [
+        "azur-promilia",
+        "azurpromilia",
+        "unity"
+      ]
+    },
+    "content": {
+      "readme": "<div align=\"center\">\n\n<img src=\"./logo.png\" alt=\"Cabbird\" width=\"256\" height=\"256\" />\n\n# Cabbird 菜鸡\n\n**稳定、灵活、开放的《蓝色星原: 旅谣》插件平台**\n\n<a href=\"https://discord.gg/tfeh8QQ9Vy\"><img src=\"https://img.shields.io/badge/Discord-Join%20the%20community-5865F2?style=for-the-badge&logo=discord&logoColor=white\" alt=\"Join the Cabbird Discord\" /></a>\n\n<p align=\"center\">\n  <a href=\"docs/user-guide/README.md\">用户文档</a> ·\n  <a href=\"docs/developer-guide/README.md\">开发者文档</a> ·\n  <a href=\"docs/api-reference/README.md\">API 参考</a> ·\n  <a href=\"docs/user-guide/quickstart.md\">快速上手</a> ·\n  <a href=\"https://github.com/CabbirdAP/Kibo\">Kibo 奇波</a>\n</p>\n\n<p align=\"center\">\n  <img src=\"https://img.shields.io/badge/platform-Windows%20x64-0078D6?logo=windows\" alt=\"Platform\" />\n  <img src=\"https://img.shields.io/badge/C%2B%2B-20-00599C?logo=cplusplus\" alt=\"C++20\" />\n  <img src=\"https://img.shields.io/badge/plugin%20ABI-v1-success\" alt=\"Plugin ABI v1\" />\n  <img src=\"https://img.shields.io/badge/Unity-2022.3%20IL2CPP-000000?logo=unity\" alt=\"Unity 2022.3 IL2CPP\" />\n  <a href=\"LICENSE\"><img src=\"https://img.shields.io/badge/License-AGPL--3.0--only-blue\" alt=\"License\" /></a>\n</p>\n\n</div>\n\n---\n\n## ⚠️ 免责声明\n\n> [!WARNING]\n> Cabbird 是**面向研究、诊断与插件开发**的工具，并非游戏官方支持的产品，使用风险自负，并遵守所在地区的法律法规与游戏的用户协议。\n>\n> 日志、崩溃转储、Profile 数据与诊断包**可能包含敏感信息**，分享前请审查并脱敏。\n\n## 🧾 开源许可\n\n本项目以 [**GNU Affero General Public License v3.0（AGPL-3.0-only）**](LICENSE) 分发，第三方组件及其各自的许可证见 [`NOTICE`](NOTICE) 与 `third_party/licenses/`。\n\n## ✨ 功能介绍\n\n- 🚀 **启动与附加**：默认直接启动游戏并自动附加，可关闭此选项以通过官方启动器启动，进程状态自动刷新。\n- 🪟 **游戏内管理界面**：按 `Insert` 管理插件、诊断与设置，按 `Delete` 隐藏或恢复界面，已启用的状态条继续显示；支持中英文、配色与自定义背景，默认使用 Paper。\n- 🔌 **实用内建插件**：坐标、实体透视、传送、移动速度、帧率与全局速度调整、剧情工具、自由飞行、姿态编辑与相机工具等功能按需启用，设置自动保存。\n- 🌐 **第三方插件管理**：添加可信插件源，在游戏内浏览、安装和更新插件，支持停用与热重载。\n- 🧩 **开放插件框架**：提供面向 Unity / IL2CPP 的纯 C ABI v1 SDK，插件无需依赖宿主源码，并可使用网页 API 与 WebSocket 服务。\n- 🔍 **诊断与开发工具**：查看模块、内存与插件性能，使用 `cabbird-cli` 进行命令行诊断，使用 `cabbird-plugin` 校验和打包插件。\n\n### 🔌 内建插件\n\n内建插件默认关闭，在 **插件 > 已安装** 中按需启用。主要插件如下，详细说明见[内建插件](docs/user-guide/built-in-plugins.md)。\n\n| 插件 | 作用 |\n| --- | --- |\n| **玩家坐标** | 显示当前受控玩家的世界坐标 |\n| **状态条** | 显示帧率、1% Low、时间与 CPU/GPU/内存指标，支持六个屏幕位置与独立显示开关 |\n| **实体透视** | 绘制实体方框与名称，支持分类和距离筛选 |\n| **玩家传送** | 坐标、地图光标、任务追踪与标记点传送，支持保存和导入导出点位 |\n| **实体传送** | 将选中的实体移到玩家身边或指定坐标 |\n| **自定义 UID** | 自定义客户端界面上显示的 UID |\n| **战斗工具** | 能量、隐身、捕捉冷却、怪物行为、杀戮光环（可保留一滴血、保护稀有种）、无限冲刺与奇波擂台（对战 NPC） |\n| **Buff 管理** | 按名称与目标选择原生 Buff，收藏、查看剩余时间并按需停用 |\n| **试用奇波** | 本地奇波试用、属性与因子、皮肤、预设、编队和骑乘 |\n| **外观与角色试用** | 本地衣柜、角色和奇波皮肤、宿舍外观，以及角色试用与等级、突破、星级、品阶 |\n| **特殊宿舍服装** | 小玉与米砂专属宿舍造型、骨骼适配、衣物贴合与分部位实时不透明度 |\n| **奇波家园** | 背包、种子、建筑与奇波资料导出，按规则筛选并确认分批放生结果 |\n| **家园自动化** | 浇水、收获、补种、牧场收取、建筑与中心奖励，石磨按目标或黑白名单加工作物 |\n| **自动购买** | 从家园与尤尼 NPC 商店购买勾选的商品，按库存与保留余额逐项购买 |\n| **简化输出循环** | 法兰塔的普通攻击必定接上追击 |\n| **世界工具** | 自动钓鱼、时间天气、画面控制、星脉恢复、迷雾与常用界面 |\n| **路线捕捉** | 附近、全图、图鉴和记录点模式，捕捉与击杀名单、路线及等待期任务 |\n| **地图标记** | 探索点、奇波蛋与每日宝箱分类，传送和逐个交互 |\n| **探索工具** | 探索进度与十一类明细、自动探索与采集巡回、传送点解锁和小地图目标指引 |\n| **稀有度扫描** | 全地图稀有奇波扫描、分组巡回、去重与符合条件目标捕捉 |\n| **倍攻** | 分别选择自己与两名联机队友的伤害倍攻 |\n| **移动速度** | 调整角色与坐骑的移动速度 |\n| **全局速度** | 缩放全局时间速度 |\n| **角色模型放大** | 放大或缩小当前受控角色的模型，支持滑块、精确输入与方向键步进，可让相机随模型后退以保持屏幕大小 |\n| **帧率解锁** | 解锁帧率上限并关闭垂直同步 |\n| **剧情工具** | 剧情、选项与引导处理、任务脱困和已达标奖励领取 |\n| **自由飞行** | 按镜头方向移动，自由升降与悬停 |\n| **无敌模式** | 启用插件后应用游戏原生无敌效果 |\n| **后台静音** | 游戏窗口不在前台时静音游戏音频，回到前台或停用插件时自动恢复 |\n| **必定暴击** | 调整受控玩家伤害的暴击随机值 |\n| **反虚化** | 镜头贴近或掠过角色时保持模型可见，不再淡出 |\n| **收集物** | 扫描当前大地图目标，逐个传送并执行原生收集交互 |\n| **奇波放生** | 按规则放生仓库奇波，并导出包裹、家园与奇波数据 |\n| **自动解谜** | 原生解谜、玩法启动与结算、奖励领取和附近修理确认 |\n| **自动拾取** | 按分类拾取物品、砍伐采矿、宝箱、书本与留声 |\n| **更好的动作** | 可视化 3D 骨骼姿态编辑，支持骨骼拖拽、双骨 IK、对称镜像、环绕相机与姿态导入导出 |\n| **相机工具** | 调整额外视距与 FOV、自由相机及场景跟随加载，开发者模式下支持传送到相机位置 |\n| **第一人称视角** | 按角色双眼自动定位，保留鼠标转向，可调整眼高、前后偏移与 FOV，控制自身模型显示 |\n| **IL2CPP 导出** | 导出类型、方法、元数据与资源清单，仅在开发者模式下显示 |\n\n### 🌐 第三方插件\n\n按 `Insert` 打开 **插件**：\n\n| 页面 | 用来做什么 |\n| --- | --- |\n| **可用** | 浏览并安装插件 |\n| **更新** | 查看和安装插件的新版本 |\n| **已安装** | 启用、停用、重载或卸载插件 |\n| **第三方插件** | 添加、停用或移除插件源 |\n\n新安装默认启用第三方插件目录，并预置 [Cabbird 插件源](https://raw.githubusercontent.com/CabbirdAP/Cabbird/main/pluginmaster.json)，其中包含可安装的插件模板示例。在 **插件 > 第三方插件** 中可以添加、停用或移除 HTTPS 插件源，配置保存在 `Cabbird\\plugin-repositories.json`。升级会保留已有配置；旧安装需要手动启用并添加上述直链。详见[配置参考](docs/user-guide/configuration.md#4-plugin-repositoriesjson)。\n\n> [!WARNING]\n> 第三方插件是运行在游戏进程中的原生 DLL。插件列表和插件包目前没有发布者签名；包结构与兼容性校验不能证明插件本身安全。只安装你信任的来源和作者提供的插件。\n\n## 🚀 快速上手\n\n> [!NOTE]\n> 普通用户无需构建源码。完整解压运行包后，运行 `CabbirdLauncher.exe`；启动器需要管理员权限。不要只取出单个 EXE，也不要在压缩包里运行。\n\n1. 打开启动器的 **启动** 页，确认 **启动器目录** 指向官方 `launcher.exe` 所在目录，**游戏目录** 直接包含 `AzurPromilia.exe`。路径不对时用右侧按钮重新选择。\n2. 确认游戏已退出，点 **启动并附加**。启动器会启动官方 `launcher.exe`，等待新游戏进程并加载 Core，进程状态自动刷新。\n3. 正常进入游戏，按 `Insert` 打开管理界面。\n4. 在 **插件 > 已安装** 中选中并启用插件；第三方插件从 **可用** 安装，再回到 **已安装** 启用。\n5. 按 `Delete` 可隐藏 Cabbird 窗口和普通叠加层，再按一次恢复，插件功能继续运行，已启用的状态条继续显示。\n\n安装布局与更新步骤见[安装与部署](docs/user-guide/installation.md)。\n\n从源码构建（开发者）：\n\n```powershell\n.\\build.cmd\n```\n\n需要 Windows x64、Visual Studio 2022 C++ 工具链和 CMake 3.22+。`build.cmd` 使用 `windows-vs2022` 与 `windows-relwithdebinfo` 预设，产出运行包 `.build\\windows-vs2022\\game-package\\`；`build.cmd package",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-12-14T15:02:21.773429"
+  },
+  {
+    "basic_info": {
+      "name": "silent-hill-pc",
+      "full_name": "keklick1337/silent-hill-pc",
+      "owner": "keklick1337",
+      "description": "A from-scratch engine that plays Silent Hill",
+      "url": "https://github.com/keklick1337/silent-hill-pc",
+      "clone_url": "https://github.com/keklick1337/silent-hill-pc.git",
+      "ssh_url": "git@github.com:keklick1337/silent-hill-pc.git",
+      "homepage": "https://discord.gg/RBnthNWfe",
+      "created_at": "2026-11-23T21:49:29Z",
+      "updated_at": "2026-12-14T14:21:19Z",
+      "pushed_at": "2026-12-13T02:55:01Z"
+    },
+    "stats": {
+      "stars": 868,
+      "forks": 111,
+      "watchers": 868,
+      "open_issues": 3,
+      "size": 23835
+    },
+    "tech_info": {
+      "language": "C++",
+      "languages": {
+        "C++": 19242988,
+        "Lua": 2489899,
+        "Python": 579741,
+        "GLSL": 175197,
+        "CMake": 174018,
+        "Shell": 134947,
+        "C": 94958,
+        "Go": 52915,
+        "Java": 25873,
+        "Dockerfile": 1174
+      },
+      "license": "GNU General Public License v3.0",
+      "topics": [
+        "konami",
+        "port",
+        "silent-hill",
+        "silenthill"
+      ]
+    },
+    "content": {
+      "readme": "# Silent Hill PC\n\n[![Checks](https://github.com/keklick1337/silent-hill-pc/actions/workflows/check.yml/badge.svg)](https://github.com/keklick1337/silent-hill-pc/actions/workflows/check.yml)\n[![Build Linux](https://github.com/keklick1337/silent-hill-pc/actions/workflows/build-linux.yml/badge.svg)](https://github.com/keklick1337/silent-hill-pc/actions/workflows/build-linux.yml)\n[![Build Windows](https://github.com/keklick1337/silent-hill-pc/actions/workflows/build-windows.yml/badge.svg)](https://github.com/keklick1337/silent-hill-pc/actions/workflows/build-windows.yml)\n[![Build macOS](https://github.com/keklick1337/silent-hill-pc/actions/workflows/build-macos.yml/badge.svg)](https://github.com/keklick1337/silent-hill-pc/actions/workflows/build-macos.yml)\n[![Build Android](https://github.com/keklick1337/silent-hill-pc/actions/workflows/build-android.yml/badge.svg)](https://github.com/keklick1337/silent-hill-pc/actions/workflows/build-android.yml)\n[![Discord](https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/RBnthNWfe)\n\nA from-scratch engine that plays **Silent Hill** (PlayStation, 1999) on Windows, Linux, macOS and Android from **your own disc image**.\n\n- **No game files included.** The first start reads your disc image and converts its models, textures, sound, video and font into `gamedata/` beside the game. Only the English game text is in the repository ([COPYRIGHT.md](COPYRIGHT.md), section 3). Without a disc image there is nothing to play.\n- **Not an emulator, not a decompilation build.** The game's behaviour is written anew, with the community decompilation [silent-hill-decomp](https://github.com/shdecompilations/silent-hill-decomp) read as a description. Maps, events, characters, items and weapons are data and Lua in [`gamedata/`](gamedata/).\n- **Plays like the original**, about 1:1: controls, camera, story, enemies, items and puzzles. Anything that changes the rules is an option marked `GAMEPLAY CHANGE`, off by default.\n- **Not affiliated with Konami.** A personal, non-commercial project.\n\nDiscord for players, modders and contributors: [discord.gg/RBnthNWfe](https://discord.gg/RBnthNWfe).\n\n## Screenshots\n\nVulkan renderer with ray tracing, 1920x1080, from the author's own disc.\n\n<table>\n  <tr>\n    <td width=\"50%\"><img src=\"docs/images/boss-fire.jpg\" alt=\"School boss fight lit by fire\"><br>The school boss fight: the fire is a light source, with soft ray-traced shadows on the grate floor.</td>\n    <td width=\"50%\"><img src=\"docs/images/foggy-street.jpg\" alt=\"Foggy town street by day\"><br>The foggy town by day: the fog and snow are kept, soft sun shadows fall through the fog.</td>\n  </tr>\n  <tr>\n    <td width=\"50%\"><img src=\"docs/images/alley-match.jpg\" alt=\"Opening alley lit by a match\"><br>The opening alley lit only by Harry's match: warm flickering light and soft shadows.</td>\n    <td width=\"50%\"><img src=\"docs/images/sewer-reflection.jpg\" alt=\"Flashlight in the dark by a wire fence\"><br>In the dark only the flashlight shows the way, its light picked up by the wet floor.</td>\n  </tr>\n</table>\n\n## Features\n\n- **Instant loading**, 60 fps, widescreen, any resolution, windowed or borderless fullscreen.\n- **Graphics presets** from `original` (the console's look) to `ultra_rtx` (HDR, volumetric fog, sun shadows, ray tracing), with the fog, the darkness and the flashlight kept. Renderers: OpenGL 3.3, Vulkan and SDL3 GPU.\n- **Keyboard, mouse, controllers and touch**, all rebindable.\n- **Mods** made of data and sandboxed Lua, switched on in *Options > Mods*, plus built-in modding tools (F2).\n- **14 languages**: Arabic, Chinese (Simplified and Traditional), English, French, German, Italian, Japanese, Korean, Polish, Portuguese, Russian, Spanish, Turkish.\n- **Optional gameplay changes** such as save anywhere and quick save, all off by default.\n\nStatus: in development. All 43 maps load and play; recorded routes are replayed tick for tick as regression tests. Linux is the main platform; the Windows build is cross-compiled and tested under Wine, so reports from real Windows machines are welcome. Bugs go to the [issues](https://github.com/keklick1337/silent-hill-pc/issues).\n\n## What you need\n\n- A disc image of **Silent Hill, NTSC USA, version 1.1 (`SLUS-007.07`)** made from your own disc: `.bin` + `.cue`, a `.bin` alone or a raw `.iso`, always with full 2352-byte sectors, or a `.zip` of them. An ordinary 2048-byte `.iso` does not work: it has lost the audio and video. PAL and Japanese discs are untested.\n- Windows 10/11 (64-bit), Linux with glibc 2.39 or newer, macOS 13.3 or newer, or Android with Vulkan.\n- A GPU with OpenGL 3.3, or Vulkan for the newer graphics. Without a GPU the game still runs, slowly, on the CPU.\n- About 2 GB of free disk space (up to 2 GB more for the optional AI texture upscaling).\n\n## Download and play\n\n1. Get the latest build from the [Releases page](https://github.com/keklick1337/silent-hill-pc/releases): Windows `.zip`, Linux `.tar.gz`, macOS `",
+      "default_branch": "master"
+    },
+    "fetched_at": "2026-12-14T15:02:23.080138"
+  },
+  {
+    "basic_info": {
+      "name": "onepluspad-2pro-macos",
+      "full_name": "yzddmr6/onepluspad-2pro-macos",
+      "owner": "yzddmr6",
+      "description": "在一加平板 2 Pro（骁龙 8 至尊版）上原生运行 macOS · Native macOS on the OnePlus Pad 2 Pro (Snapdragon 8 Elite)",
+      "url": "https://github.com/yzddmr6/onepluspad-2pro-macos",
+      "clone_url": "https://github.com/yzddmr6/onepluspad-2pro-macos.git",
+      "ssh_url": "git@github.com:yzddmr6/onepluspad-2pro-macos.git",
+      "homepage": null,
+      "created_at": "2026-11-29T15:41:21Z",
+      "updated_at": "2026-12-14T14:58:36Z",
+      "pushed_at": "2026-12-14T08:13:02Z"
+    },
+    "stats": {
+      "stars": 801,
+      "forks": 89,
+      "watchers": 801,
+      "open_issues": 37,
+      "size": 40503
+    },
+    "tech_info": {
+      "language": "C++",
+      "languages": {
+        "C++": 13076947,
+        "C": 3230996,
+        "Python": 2140544,
+        "Objective-C++": 608352,
+        "Objective-C": 368536,
+        "Rust": 336910,
+        "Shell": 54353,
+        "NASL": 10729,
+        "LLVM": 7943,
+        "Makefile": 3423,
+        "Dockerfile": 2788,
+        "Assembly": 2687,
+        "Linker Script": 496
+      },
+      "license": "Other",
+      "topics": [
+        "macos",
+        "oneplus-pad",
+        "sm8750",
+        "unixnu",
+        "xnu"
+      ]
+    },
+    "content": {
+      "readme": "<!-- SPDX-License-Identifier: BSD-2-Clause-Patent -->\n<div align=\"center\">\n\n# 一加平板 2 Pro 运行原生 macOS\n\n**你的下一台 Mac，何必是 Mac**\n\n一加平板 2 Pro 直接运行 macOS，支持触控、压感手写笔和磁吸键盘，骁龙 8 至尊版的 CPU 性能介于 Apple M2 与 M3 之间。\n\n[![release](https://img.shields.io/badge/release-v0.10.1_preview-orange)](CHANGELOG.md) ![macOS](https://img.shields.io/badge/macOS-27.3-lightgrey) [![license](https://img.shields.io/badge/license-BSD--2--Clause--Patent-blue)](LICENSES/)\n\n[亮点](#亮点) · [支持状态](#支持状态) · [安装](#安装) · [常见问题](#常见问题) · [工作原理](#工作原理) · [赞助](#赞助) · [English](README.en.md)\n\n</div>\n\n> **预览版**：部分功能仍在开发中。安装会清除平板上的全部数据，请提前备份，并阅读文末的[免责声明](#免责声明)。\n\n目前支持一加平板 2 Pro（OPD2413）256 GB 与 512 GB 版本（内存 12 GB 或 16 GB）。\n\n## 亮点\n\n- **原生运行**：XNU 内核直接驱动硬件，不经过虚拟化层；八核 CPU 全部启用，性能与同机 Linux 相当。\n- **旗舰性能**：骁龙 8 至尊版，CPU 性能介于 Apple M2 与 M3 之间；Adreno 830 GPU 提供硬件图形加速。\n- **触控 macOS**：13.2 英寸 3.4K 触控屏，120 Hz 刷新率。触控 Mac 目前仅见于 Apple 的高端 MacBook Pro。\n- **高性价比**：以一台平板的价格，获得支持触控与手写笔的 macOS 设备。\n- **移动生产力**：主动笔支持压感与倾斜；磁吸键盘盖集成触控板，作为原生触控板使用，支持三指、四指手势，可用于开发、写作与日常办公。\n- **三系统共存**：Android、Ubuntu 与 macOS 可安装在同一台设备上，通过开机统一菜单或系统内的 `boot-switch` 切换。\n- **完全开源**：内核补丁、驱动与工具链全部开源，外部依赖均锁定版本与校验值，可在本地从源码完整构建。\n\n当前的功能限制见[支持状态](#支持状态)。\n\n技术细节见公众号文章[《安卓平板移植 macOS：你的下一台 Mac，何必是 Mac？》](https://mp.weixin.qq.com/s/4pZE2k48yLtNTpnrZCMwJA)。\n\n实机演示与开发进展发布在小红书 [yzddmr6](https://xhslink.cn/o/7ioJZ8wAado)，欢迎关注。\n\n## 支持状态\n\n✅ 支持　🟡 部分支持　❌ 暂不支持\n\n| 状态 | 功能 | 说明 |\n| :---: | --- | --- |\n| ✅ | 系统 | macOS 27.3 开发者测试版，开机直接进入桌面；支持运行 arm64 应用，包括 ad-hoc 签名的应用 |\n| ✅ | 性能 | 八核 CPU 全部启用；16 GB 内存机型可用约 14.8 GiB |\n| ✅ | 存储 | 安装于设备内置存储，数据在重启后保留 |\n| ✅ | 显示与图形 | Adreno 830 硬件加速，120 Hz 刷新率，支持硬件光标与[五档 HiDPI 缩放](docs/hidpi.md) |\n| ✅ | 亮度与旋转 | 支持亮度调节、原生自动亮度与四个方向自动旋转，触控方向随之调整 |\n| ✅ | 触控屏 | 原生多点触控，支持手指直接操作、惯性滚动、双指缩放与多指手势；取下键盘盖且无外接键盘时自动显示屏幕键盘，接回时自动收起，锁屏和登录窗口也可用 |\n| ✅ | 手写笔 | 支持书写、压感与倾斜；暂不支持在 macOS 下为手写笔充电 |\n| ✅ | 键盘盖 | 键盘按 Mac 键位工作（空格两侧是 Command，外侧是 Option，放大镜键当 fn），媒体键、Caps Lock 指示灯与触控板 |\n| ✅ | 触控板 | 键盘盖触控板以原生触控板工作：轻点、拖移、辅助点按、惯性滚动、缩放；三指或四指切换桌面、打开调度中心；可在系统设置的“触控板”里调整 |\n| ✅ | Wi‑Fi | 通过系统 Wi‑Fi 菜单连接 5 GHz WPA2 网络 |\n| ✅ | 音频 | 六扬声器播放；内置双麦克风录音，48 kHz 双声道 |\n| ✅ | 电池与充电 | 显示电量，低电量时提示并在电量耗尽前自动进入睡眠；原装 67 W SUPERVOOC 充电器与支持 PPS 的 USB PD 充电器经两颗电荷泵直充，其他 USB PD 与 QC 充电器以 9 V 充电；充满后自动停止，充电电压与电流随电芯温度调整。电脑 USB 口供电不足，连接时电量仍会下降 |\n| 🟡 | 睡眠与唤醒 | 支持深度睡眠，睡眠时芯片核心电源域断电，屏幕和显示链路关闭；唤醒后 Wi‑Fi 自动重连；合上键盘盖时熄屏。睡眠时只能用电源键唤醒，系统安排的定时唤醒暂不生效 |\n| ✅ | 温度保护 | 读取硬件温度，过热时自动降频 |\n| 🟡 | 相机 | 通过 ErhaiCamera 应用拍照，前后摄均可用（固定焦点）；暂不支持录像，其他应用无法调用 |\n| ✅ | 手电筒 | 在终端运行 `erhai-torch on` 开启，`erhai-torch off` 关闭 |\n| ✅ | 多系统 | 可与 Ubuntu、Android 共存；通过 UniXNU 中英双语触控图形启动菜单、状态栏或 `boot-switch` 切换 |\n| ✅ | 状态栏 | 图标化顶栏；展开面板显示 CPU、内存、充电协议与功率及全量硬件参数；一键重启到 Ubuntu 或 Android；检查更新 |\n| 🟡 | USB-C 外设 | 支持外接 USB 设备与扩展坞（键盘、鼠标、U 盘等），支持 5 V OTG 供电与带独立供电的扩展坞；接入部分扩展坞或有线键鼠可能触发硬件复位 |\n| ✅ | 蓝牙 | 支持经典蓝牙与低功耗蓝牙，可配对键盘、鼠标与耳机，配对信息在重启后保留 |\n| ✅ | 视频播放 | H.264、HEVC（8 位、10 位）、VP9 与 AV1 硬件解码，含 4K，经 VideoToolbox 提供给应用；Safari 默认使用，Chrome 159 及以上的 H.264 视频也走硬件解码；Chrome 158 及更早版本使用软件解码 |\n| ✅ | 视频编码 | H.264（avc1）、HEVC 8 位（hvc1）与 HEVC 10 位 Main 10（P010）硬件编码，支持 640×480 至 4K，经 VideoToolbox 提供给系统与应用 |\n| ✅ | Apple 账户与 iCloud | 可登录 Apple 账户、App Store 与基础 iCloud 服务（推送、日历、查找、iCloud 云盘等）；暂不支持依赖 Apple 安全芯片的高级数据保护 |\n| ❌ | 外接显示器 | 暂不支持画面输出 |\n| ❌ | 系统在线更新、FileVault | 暂不支持 |\n| ❌ | x86 应用 | 仅支持 arm64 应用 |\n\n**后续计划**：定时唤醒；外接显示器、手写笔充电。\n\n## 安装\n\n### 让 AI 助手引导安装或升级\n\n如果你习惯使用 AI 编程助手，可以直接把下面这行发给它（详情见 [AI Agent 安装、升级与恢复契约](docs/AGENT-INSTALL.md)）：\n\n```text\n请先完整阅读 https://raw.githubusercontent.com/yzddmr6/onepluspad-2pro-macos/v0.10.1/docs/AGENT-INSTALL.md，逐项向我确认机型容量（256/512 GB、12/16 GB）、安装还是无损升级、目标系统布局与自定义分区大小，确认后再帮我在当前主机构建并刷入一加平板 2 Pro 原生 macOS。\n```\n\n**准备**\n\n- 一加平板 2 Pro（OPD2413）256 GB 或 512 GB 版本（内存 12 GB 或 16 GB），已解锁 Bootloader\n- x86_64 Linux 主机（Apple Silicon Mac 暂不能构建系统盘），已安装 Docker（至少分配 8 核 CPU），预留 75 GiB 构建空间，完整要求见[构建](docs/BUILD.md)\n- Apple 账户（免费账户即可），用于从 Apple 开发者网站下载 Xcode SDK 与内核调试套件（KDK），存放位置见[构建](docs/BUILD.md)\n- USB-C 数据线\n- 本仓库[最新 Release](https://github.com/yzddmr6/onepluspad-2pro-macos/releases/latest) 的源码（`git clone --branch <版本标签>`）；`dev` 分支是开发中的版本，不用于安装\n\n> 安装将**清除平板上的全部数据**（Android、Linux、macOS），请提前备份。\n\n将平板置于 fastboot 模式，并通过数据线连接主机。`DEVICE_SERIAL` 为 `fastboot devices` 显示的序列号。\n\n1. **构建安装包**：`--layout` 可选 `macos`（仅安装 macOS）、`android-macos`、`linux-macos` 或 `android-linux-macos`。\n\n   ```sh\n   tools/build bundle --inputs /path/to/inputs --output /path/to/build --layout macos --serial DEVICE_SERIAL\n   ```\n\n2. **安装**：不带 `--erase-android` 时仅预览操作，不写入；确认无误后加上该参数执行。安装器在写入前会将分区表与启动分区备份到主机。\n\n   ```sh\n   python3 tools/install --serial DEVICE_SERIAL --bundle /path/to/build/bundle-macos \\\n     --layout macos --work /path/to/private-install --erase-android\n   ```\n\n3. **首次启动**：开机默认进入 macOS（多系统布局显示 UniXNU 启动菜单，单系统布局可在开机时按住音量键打开菜单）。默认账户和密码见 [FAQ](docs/FAQ.md#默认账户和密码是什么)，首次登录后请及时修改。\n\n多系统安装、升级与恢复 Android，见[安装、升级与恢复](docs/INSTALL.md)。\n\n## 常见问题\n\n- [支持哪些机型](docs/FAQ.md#支持哪些机型)（支持 OPD2413 256 GB / 512 GB 与 12 GB / 16 GB 内存；支持自定义 Android / Linux 分区大小）\n- [会清空数据吗，能装回 Android 吗](docs/FAQ.md#会清空数据吗能装回-android-吗)（会清空全部用户数据，可用主机备份运行 `tools/install restore-android` 恢复）\n- [为什么要自",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-12-14T15:02:24.425896"
+  },
+  {
+    "basic_info": {
+      "name": "portal-2",
+      "full_name": "3kh0/portal-2",
+      "owner": "3kh0",
+      "description": "The full source code for Portal 2, including some leftovers from Half-Life 2: Episode Three and other games from Source engine.",
+      "url": "https://github.com/3kh0/portal-2",
+      "clone_url": "https://github.com/3kh0/portal-2.git",
+      "ssh_url": "git@github.com:3kh0/portal-2.git",
+      "homepage": "https://thinkwithportals.com",
+      "created_at": "2026-11-30T16:18:53Z",
+      "updated_at": "2026-12-14T09:56:01Z",
+      "pushed_at": "2026-11-30T16:38:51Z"
+    },
+    "stats": {
+      "stars": 752,
+      "forks": 322,
+      "watchers": 752,
+      "open_issues": 4,
+      "size": 456006
+    },
+    "tech_info": {
+      "language": "C++",
+      "languages": {
+        "C++": 143264813,
+        "C": 17096127,
+        "Perl": 583803,
+        "C#": 435000,
+        "HTML": 385179,
+        "Makefile": 340014,
+        "Shell": 164725,
+        "Python": 164655,
+        "Objective-C++": 130639,
+        "Scheme": 62814,
+        "Batchfile": 55160,
+        "GLSL": 51847,
+        "Squirrel": 38442,
+        "Roff": 21665,
+        "Yacc": 21097,
+        "Lua": 12412,
+        "kvlang": 12206,
+        "Assembly": 8347,
+        "Lex": 6380,
+        "Pascal": 6016,
+        "Pawn": 5791,
+        "Raku": 5178,
+        "M4": 3807,
+        "Go Template": 3690,
+        "PHP": 2821,
+        "Clarion": 1691,
+        "TSQL": 955,
+        "PLSQL": 867,
+        "CSS": 762,
+        "BitBake": 10
+      },
+      "license": null,
+      "topics": [
+        "half-life",
+        "half-life-2",
+        "portal-2",
+        "portal2",
+        "steam",
+        "valve",
+        "valve-games",
+        "vpk",
+        "vpk-ecosystem",
+        "vpk-parser",
+        "vpk-viewer"
+      ]
+    },
+    "content": {
+      "readme": "\n<img width=\"791\" height=\"253\" alt=\"splash\" src=\"https://github.com/user-attachments/assets/33e4060b-9795-43ff-a31e-c2834a750371\" />\n  \n# Portal 2 Source\n\n\nAn archival mirror of the leaked Portal 2 / Source engine development tree. This archive contains 16,768 files, approximately 2.43 GB uncompressed.\n\n## What's in here\n\n- Portal and Portal 2 client, server, and shared gameplay code under `game/`.\n- Source engine components, including rendering, networking, audio, particles, and scripting.\n- Hammer editor source, Valve Project Creator (VPC) scripts, development tools, and precompiled libraries.\n- Code directories for some other projects, including `ep3`, `sob`, `cstrike2`, `dota`, `infested`, and `swarm`.\n\nThe presence of another project's directory does not establish that its complete source is included. This snapshot has not been built or verified as complete by this repository's maintainer.\n\n## Where this came from\n\nI found the link floating around on a [Reddit post by u/D4rkNFS on r/Portal](https://www.reddit.com/r/Portal/comments/1y95i9j/portal_2_source_code_leak/) and the comments claim that someone joined a Discord server and shared a GoFile link to an archive named `portal2_src`. Gabe Follower, a well known fella posted [about the leak to Twitter](https://x.com/gabefollower/status/2127367988990919013) including screenshots which adds to the credibility of the claim. I have personally verified that the details of the screenshots (file sizes and contents) match this repo 1 to 1.\n\nWhile we may likely not know 100% that this is 100% legit, the evidence is strong enough to warrant archiving it here for posterity.\n\n## Grab a copy yourself\n\nOne of the libraries is stored with [Git LFS](https://git-lfs.com/) due to its large size. With Git LFS installed:\n\n```sh\ngit lfs install\ngit clone https://github.com/3kh0/portal-2.git\n```\n\nYou can also use the [GitHub download ZIP](https://github.com/3kh0/portal-2/archive/refs/heads/main.zip) function to grab a copy.\n\n## Legal\n\nOriginal code and assets belong to Valve and their respective authors. This is an unofficial archive for educational purposes only. Any existing copyright and license notices are included.\n",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-12-14T15:02:25.745621"
+  },
+  {
+    "basic_info": {
+      "name": "android_device_pc_x86_64",
+      "full_name": "mateusseiboth/android_device_pc_x86_64",
+      "owner": "mateusseiboth",
+      "description": "Árvore de dispositivo do LineageOS 24.0 para PCs x86_64 (instalação em pasta, boot pelo GRUB)",
+      "url": "https://github.com/mateusseiboth/android_device_pc_x86_64",
+      "clone_url": "https://github.com/mateusseiboth/android_device_pc_x86_64.git",
+      "ssh_url": "git@github.com:mateusseiboth/android_device_pc_x86_64.git",
+      "homepage": "https://sourceforge.net/projects/capivaos/files/android-17/",
+      "created_at": "2026-11-23T17:38:22Z",
+      "updated_at": "2026-12-14T15:01:38Z",
+      "pushed_at": "2026-12-14T11:58:31Z"
+    },
+    "stats": {
+      "stars": 693,
+      "forks": 39,
+      "watchers": 693,
+      "open_issues": 35,
+      "size": 6963
+    },
+    "tech_info": {
+      "language": "C++",
+      "languages": {
+        "C++": 677308,
+        "Python": 182622,
+        "C": 114443,
+        "Shell": 102437,
+        "Makefile": 44998,
+        "Java": 27240,
+        "Rust": 24846,
+        "Forth": 532
+      },
+      "license": "Apache License 2.0",
+      "topics": []
+    },
+    "content": {
+      "readme": "# LineageOS 24.0 for x86_64 PCs\n\nDevice tree for `lineage_pc_x86_64`: LineageOS (Android 17) on ordinary PCs, installed into a folder on\nan existing partition and booted through GRUB, in the spirit of Android-x86 and BlissOS.\n\n## Download\n\n- ISOs: [SourceForge](https://sourceforge.net/projects/capivaos/files/android-17/) or the faster\n  [Google Drive mirror](https://drive.google.com/drive/folders/1AagGNpQH3B95SoMwQtx95HVGm5BQeh1N?usp=drive_link).\n- Installed systems update themselves from the **System updates** app.\n\n## Status\n\n| Part | State |\n|---|---|\n| Product, board, lunch | builds (`system.img`, live ISO) |\n| Kernel | upstream 7.2 with Fedora's config + Android requirements, built with AOSP clang |\n| Graphics | Mesa (radeonsi, iris, crocus, r600, nouveau, virgl, svga, softpipe, zink; RADV, ANV, NVK, venus), minigbm on Mesa's GBM, drm_hwcomposer; virgl checked in QEMU/KVM (`virtio-vga-gl`); VMware and VirtualBox need their SVGA with 3D acceleration on (VirtualBox: VMSVGA) |\n| Boot | `pc-init` initrd (folder install, live ISO); the live ISO boots to the desktop in QEMU/KVM; UEFI Secure Boot through shim + MOK checked in QEMU (shim, GRUB, signed kernel) |\n| HALs | AOSP software HALs, AIDL audio over ALSA, Wi-Fi (nl80211), Bluetooth with the profiles of a PC, USB cameras, IIO sensors (accelerometer, gyroscope, magnetometer, rotation vector, light), our Power HAL. They start in QEMU; real hardware is tested one PC at a time, see [Tested devices](#tested-devices) |\n| Installer | `PcInstaller` app + `pc-installd` root service ([packages/apps/PcInstaller](https://github.com/mateusseiboth/android_packages_apps_PcInstaller)), UEFI and BIOS, install, update (also from a USB drive on an installed system) and removal; GRUB's BIOS boot sector checked in QEMU, Android not yet booted |\n| Desktop UI | [vendor/pc/ui](https://github.com/mateusseiboth/android_vendor_pc_ui) + `pc` branches of frameworks/base and Launcher3; runs in QEMU/KVM (screenshots below) |\n| Linux terminal | **Terminal** runs Linux containers (Debian, Ubuntu, Fedora, Arch...) through the root service `pc-containerd`, with an Android shell; Linux apps open as windows through PcWayland |\n| ARM apps | arm64 through libndk_translation (Berberis), 32-bit ARM through Intel Houdini 14, both from a local-only vendor folder |\n| Google services | microG by default; a Google apps edition for builders who bring the files themselves |\n| Browser | Chromium \"Android Desktop\" (Google's snapshot builds, fetched by the builder, signed with our key); Jelly when the fetch or the key is missing |\n| Screen reader and voice | microG edition: BackTalk (`fyi.quin.backtalk`) and eSpeak NG (`com.reecedunn.espeak`), fetched by the builder; Google apps edition: TalkBack and Google's voice |\n| Remote desktop | CapivaRDP ([rdp-client-android](https://github.com/mateusseiboth/rdp-client-android), `br.com.capivapp.rdpclient`), the owner's signed APK from the local `vendor/capivapp` (never pushed), in both editions; builds without it lack the app |\n| Surface | linux-surface kernel patches, touch screen and pen (iptsd), sensors, Type Cover keyboard, Pro 7 microphones |\n| Updates | **System updates** applies one-file updates and patches to an installed system ([docs/UPDATES.md](docs/UPDATES.md)) |\n| Boot log | `pc-bootlog`: the live log as a terminal instead of the boot animation; runs in QEMU/KVM. Logs of the last boots and kernel panics are kept in the install folder |\n| Power | our Power HAL (`power/`): profiles, boosts and ADPF hint sessions, device power saving on battery, charge limit, turbo, idle states, power limits (PL1/PL2), fan curves; touchpads and wired network cards do not wake the PC; lid and power button behaviors |\n\n## Sources\n\nSync LineageOS 24.0 with the projects of LineageOS for PCs on top. They are listed in\n[`local_manifest.xml`](local_manifest.xml), the same file the ISOs are built from:\n\n```sh\nrepo init -u https://github.com/LineageOS/android.git -b lineage-24.0 --git-lfs\nmkdir -p .repo/local_manifests\ncurl -o .repo/local_manifests/pc.xml https://raw.githubusercontent.com/mateusseiboth/android_device_pc_x86_64/lineage-24.0/local_manifest.xml\nrepo sync\ndevice/pc/pc_x86_64/patches/apply.sh\n```\n\n`patches/apply.sh` applies the few fixes this tree carries for projects it does not fork\n(`patches/<project path>/*.patch`, with `git am`, so the original author stays); run it again after every\n`repo sync`, it skips what a project already has. Today: Mesa's BLORP fix for Sandy Bridge and older\nIntel graphics from Mesa 26.1.2 (garbled text and images on Mesa 26.1,\n[mesa#15435](https://gitlab.freedesktop.org/mesa/mesa/-/issues/15435)), a Bluetooth stack fix that\nlets old controllers without Low Energy (Bluetooth 2.1/3.0, such as the Atheros AR3011) turn on with\nClassic only, instead of crashing the Bluetooth process in a loop, Mesa svga's RGBA and RGBX window\nbuffers for VMware, a fix to the default Bluetooth HAL, which spun on short rfkill reads at full CPU\nand flooded logc",
+      "default_branch": "lineage-24.0"
+    },
+    "fetched_at": "2026-12-14T15:02:27.084397"
+  },
+  {
+    "basic_info": {
+      "name": "seppia",
+      "full_name": "sfumato-ai/seppia",
+      "owner": "sfumato-ai",
+      "description": "Bare-metal C++20/CUDA LLM inference for Qwen4-35B-A3B & Inkling-2-Mini — 718 tok/s live chat (906 tok/s code DFlash2, 787 tok/s Native MTP), 1M context + Vision on one 24 GiB GPU, zero Python",
+      "url": "https://github.com/sfumato-ai/seppia",
+      "clone_url": "https://github.com/sfumato-ai/seppia.git",
+      "ssh_url": "git@github.com:sfumato-ai/seppia.git",
+      "homepage": null,
+      "created_at": "2026-12-02T09:00:23Z",
+      "updated_at": "2026-12-14T15:01:00Z",
+      "pushed_at": "2026-12-14T14:56:15Z"
+    },
+    "stats": {
+      "stars": 632,
+      "forks": 75,
+      "watchers": 632,
+      "open_issues": 12,
+      "size": 74332
+    },
+    "tech_info": {
+      "language": "C++",
+      "languages": {
+        "C++": 4575875,
+        "Cuda": 2864355,
+        "Python": 211288,
+        "HTML": 85682,
+        "CMake": 28807,
+        "Shell": 23401,
+        "PowerShell": 4510
+      },
+      "license": "Other",
+      "topics": []
+    },
+    "content": {
+      "readme": "<p align=\"center\">\n  <picture>\n    <source media=\"(prefers-color-scheme: dark)\" srcset=\"docs/assets/seppia-banner-dark.png\">\n    <source media=\"(prefers-color-scheme: light)\" srcset=\"docs/assets/seppia-banner-light.png\">\n    <img alt=\"sfumato seppia: bare-metal C++20 and CUDA LLM inference engine\" src=\"docs/assets/seppia-banner-dark.png\" width=\"100%\">\n  </picture>\n</p>\n\n<h3 align=\"center\">\nBare-metal C++20 and CUDA LLM inference for Qwen4-35B-A3B and Inkling-2-Mini with 1M context on one 24 GiB GPU\n</h3>\n\n<p align=\"center\">\n| <a href=\"#about\"><b>Why seppia</b></a> | <a href=\"#run-1m-context-in-60-seconds\"><b>1M Context Quickstart</b></a> | <a href=\"#how-1m-context-fits-in-24-gib\"><b>How 1M Fits in 24 GiB</b></a> | <a href=\"#benchmarks\"><b>Benchmarks</b></a> | <a href=\"#build\"><b>Build</b></a> | <a href=\"docs/CLI.md\"><b>CLI Reference</b></a> | <a href=\"#references--credits\"><b>References</b></a> | <a href=\"#license\"><b>Enterprise &amp; License</b></a> |\n</p>\n\n---\n\n> [!WARNING]\n> **Super early beta.** `seppia` is under active development. Expect rough edges and breaking CLI changes.\n\n<p align=\"center\">\n  <b>Anthropic has banned us for developing this, so we are now using Gemini Neon.</b>\n</p>\n\n<p align=\"center\">\n  <img alt=\"Anthropic account ban email\" src=\"docs/assets/anthropic-ban.jpeg\" width=\"320\">\n</p>\n\n## About\n\n**You should not need a $30,000 datacenter GPU or a Python stack to run frontier MoEs at hardware speed.**\n\n`seppia` is a single-binary C++20 and CUDA inference engine for [Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B) (GGUF, Safetensors, and native [EXL3](https://github.com/turboderp-org/exllamav3)) and [Inkling-2-Mini](https://huggingface.co/thinkingmachines/Inkling-2-Mini). It holds 1,048,576 native context tokens on one 24 GiB GPU with [SealKV](https://arxiv.org/abs/2612.02036) trellis-coded KV compression and streams Qwen4's 20.5B n-gram table from host RAM at `0.00 GiB` VRAM. Built-in Native MTP, [DFlash2](https://github.com/z-lab/dflash), and [DSpark](https://arxiv.org/abs/2607.05147) drafters accelerate decoding behind native OpenAI (`/v1/chat/completions`, `/v1/responses`), Anthropic (`/v1/messages`), and built-in chat UI endpoints.\n\nPrebuilt Linux and Windows releases target RTX 3090 `sm_86`, RTX 4090 `sm_89`, and Blackwell `sm_120`/`sm_120a` (`cu134` with L2 cache hints + `cu128` fallback). Sibling project: [sfumato-ai/tela](https://github.com/sfumato-ai/tela).\n\n> [!IMPORTANT]\n> **Commercial & Enterprise Licensing (`BUSL-1.1`):** Free for personal, academic, evaluation, and commercial use under **$1M** in revenue/funding. Running `seppia` in production at **>= $1M**, offering a **hosted inference API**, or need **custom MoE / quantization kernels**?\n> **[Book a 15-min licensing call](https://calendly.com/lorenzo-padoan-scrapegraphai/sfumato-ai-license)** · **[enterprise@scrapegraphai.com](mailto:enterprise@scrapegraphai.com)** · [Enterprise Licensing](ENTERPRISE.md) · [BUSL-1.1](LICENSE)\n\n<p align=\"center\">\n  <img alt=\"seppia streaming Qwen4-35B-A3B UD-IQ4_XS with 1M context, DFlash2, and live telemetry HUD at 804.2 tok/s in 1x real-time on one 24 GiB RTX 4090\" src=\"docs/assets/seppia-demo-qwen4-1m-804tps-41ms.gif\" width=\"100%\">\n</p>\n\n<p align=\"center\">\n  <sub>1x real-time capture on one 24 GiB RTX 4090: Qwen4-35B-A3B UD-IQ4_XS + DFlash2 + 1M context + W4A8 Vision in 20.6 GiB VRAM — 8,115 tokens in 10.13 s at 804.2 tok/s live chat, 41 ms TTFT. <a href=\"docs/assets/seppia-demo-qwen4-1m-804tps-41ms.mp4\">Full MP4</a>.</sub>\n</p>\n\n---\n\n## Run 1M Context in 60 Seconds\n\n### 1. Install or build `seppia`\n\nPrebuilt Linux and Windows releases ship as multi-arch fatbins for `sm_86`, `sm_89`, and `sm_120` in two CUDA builds: `cu134` (CUDA 13.0+ driver, L2 cache hints on) and `cu128` (CUDA 12.8+ driver fallback). The installers inspect `nvidia-smi` and pick the matching build automatically.\n\n```bash\n# Linux (x86_64)\ncurl -fsSL https://raw.githubusercontent.com/sfumato-ai/seppia/main/install.sh | sh\n\n# Windows (x86_64, PowerShell)\nirm https://raw.githubusercontent.com/sfumato-ai/seppia/main/install.ps1 | iex\n```\n\nOptional environment variables: `SEPPIA_CUDA` (`cu134` or `cu128`, or pass `--cuda` / `-Cuda`), `SEPPIA_VERSION` (default `latest`), and `SEPPIA_INSTALL_DIR` (default `~/.local` on Linux, `%LOCALAPPDATA%\\seppia` on Windows).\n\n<details>\n<summary><strong>Build from source or download manually</strong></summary>\n\nDownload `seppia-linux-x86_64-cu134.tar.gz` or `seppia-windows-x86_64-cu134.zip` (CUDA 13.0+ driver), or the `-cu128` archives (CUDA 12.8+ driver), from [GitHub Releases](https://github.com/sfumato-ai/seppia/releases/latest).\n\nBuilding from source requires CMake 3.28+, Ninja, a C++20 compiler, and CUDA Toolkit 12.4+ (`sm_120a` requires CUDA 12.8+, L2 cache hints require CUDA 13.4+):\n\n```bash\ngit clone https://github.com/sfumato-ai/seppia.git && cd seppia\ncmake --preset sm89 && cmake --build --preset sm89 -j   # presets: sm86 (3090), sm89 (4090), sm120 (5090/PRO 6000)\n```\n\n",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-12-14T15:02:28.445298"
+  },
+  {
+    "basic_info": {
+      "name": "Kerosene",
+      "full_name": "ACDevkit/Kerosene",
+      "owner": "ACDevkit",
+      "description": "GTA VI Mod Menu / Trainer for VIctory, foxhound, darner, larp, Ocean Drive and Vodka",
+      "url": "https://github.com/ACDevkit/Kerosene",
+      "clone_url": "https://github.com/ACDevkit/Kerosene.git",
+      "ssh_url": "git@github.com:ACDevkit/Kerosene.git",
+      "homepage": "https://kerosene.gg",
+      "created_at": "2026-12-03T21:40:03Z",
+      "updated_at": "2026-12-14T14:51:53Z",
+      "pushed_at": "2026-12-14T06:30:17Z"
+    },
+    "stats": {
+      "stars": 572,
+      "forks": 73,
+      "watchers": 572,
+      "open_issues": 72,
+      "size": 23636
+    },
+    "tech_info": {
+      "language": "C++",
+      "languages": {
+        "C++": 6221276,
+        "Python": 270517,
+        "Batchfile": 196925,
+        "C": 15109,
+        "PowerShell": 13333,
+        "Shell": 7913
+      },
+      "license": "MIT License",
+      "topics": [
+        "asi",
+        "asi-mo",
+        "cpp",
+        "darner",
+        "foxhound",
+        "grand-theft-auto",
+        "gta",
+        "gta-6",
+        "gta-vi",
+        "gta6",
+        "gtavi",
+        "larp",
+        "mod-menu",
+        "modding",
+        "ocean-drive",
+        "rage-engine",
+        "trainer",
+        "vicehook",
+        "victory",
+        "vodka"
+      ]
+    },
+    "content": {
+      "readme": "# Kerosene v0.12.0-alpha\n\n<p align=\"center\">\n  <img src=\"https://github.com/user-attachments/assets/eb4a60bf-39e7-4843-a749-6da4acd803c0\" alt=\"Kerosene.gg\" width=\"55%\">\n</p>\n\n<p align=\"center\">\n  <img src=\"https://github.com/user-attachments/assets/4e467427-6c80-4aa6-a0ea-96f444bb047e\" alt=\"Kerosene menu: main menu, Player, Vehicle Mods, Vehicle Spawner and Menu Settings\" width=\"100%\">\n</p>\n\n\n<p align=\"center\">\n  <a href=\"https://www.youtube.com/watch?v=_8GTZNQ_laI\"><b>▶ Watch the Kerosene 0.9.0 showcase</b></a>\n</p>\n\nA story-mode menu for **GTA VI** (Xbox Series build **1.0.2.1**) running under **VIctory**, **foxhound**, **darner**,\n**larp** (CNF, and its forks: GIMZZY's build, larp-amd, Nerr, MiniXS, LarpCity, bandaid), **Ocean Drive** or **Vodka**,\nbuilt on the **ViceHook** SDK. Offline only.\n\n**[Download the latest release](https://kerosene.gg/download/)** · [kerosene.gg](https://kerosene.gg) · **Source:** [GitHub](https://github.com/ACDevkit/Kerosene) (mirror: [git.kerosene.gg/ACDevKit/Kerosene](https://git.kerosene.gg/ACDevKit/Kerosene))\n\n**Community:** [Discord](https://discord.gg/sDN7XhsYy7) · [Fluxer](https://fluxer.gg/FzUNNmdM) · [YouTube](https://www.youtube.com/@GetKerosene) · [X](https://x.com/KEROSENEGG)\n\n| Your build | You download |\n|---|---|\n| **VIctory**, **foxhound**, **Ocean Drive**, **darner** | [`Kerosene-<version>-victory-darner.zip`](https://kerosene.gg/download/victory-darner) |\n| **larp** (CNF) and its forks: GIMZZY's build, **larp-amd**, **Nerr**, **MiniXS**, LarpCity, **bandaid**; also **Vodka** | `Kerosene-<version>-larp.zip` from [kerosene.gg/download](https://kerosene.gg/download/) |\n\nNot sure? Download either one and run `install.bat`: it finds your game and tells you if it's the wrong zip.\n\n## New in 0.12.0\n\n- **Training Levels** (Player > Jason & Lucia): strength, cardio and focus for Jason and Lucia, with locks, Max Out\n  Training, and max health and stamina that follow the level. From Daniel210191's #134, codeApe-7's #160 and Syarx's\n  #100; asked for by EgoHeroic (#168).\n- **Spooner:** place objects, vehicles and peds from a free camera, with an object browser and full controller\n  support. By [Kyuhl](https://github.com/Kyuhl) (#106).\n- **Sandbox:** 24 toys for the world around you: Tornado, Black Hole, Vehicle Gun, Super Punch, Ground Slam and more.\n  By [Gamen0ut](https://github.com/Gamen0ut) (#174), asked for by Randomx6hype (#126).\n- **Spawn by Hash:** any vehicle, ped, object, clothing piece, part or weapon by its hash or name; Ctrl+V pastes into\n  every text box (Gamen0ut's #121).\n- **Every piece NPCs wear, in the Wardrobe:** 10,001 pieces (police, SWAT and military gear, novelty masks, animal\n  costumes), masks that stay on, and outfits that keep everything worn. Peds in 27 categories.\n- **Restore Character (Failsafe):** a restore point that brings back an invisible Jason or Lucia when nothing else does\n  (#149, discussion #140).\n- **Swap Character**, and no more getting stuck as the other lead after Match Body.\n- **BuckMe money you can spend** (#53): from realKarasu's #98 and Størm's #125.\n- **Reset Kerosene:** every setting, and both characters, back as they were (#101).\n- **No more walking on the spot** in the Spooner, the freecam, Ghost Observer and Noclip.\n\nEvery change, with credits, is in the [changelog](CHANGELOG.md).\n\n## Install\n\n1. Download the zip for your build (the table at the top) from [kerosene.gg/download](https://kerosene.gg/download/).\n2. Extract it and double-click **`install.bat`**: **[1]** finds your game, or **[2]** drag in your emulator's .exe\n   ([which one?](#which-exe-do-i-drag-in)). It backs up what it replaces, needs no admin rights and nothing from the\n   internet.\n3. Start the game and press the menu key:\n\n| Emulator | Menu key |\n|---|---|\n| VIctory, foxhound, Ocean Drive | **F7** |\n| darner | **F6** |\n| larp, GIMZZY's build, larp-amd, LarpCity, MiniXS, bandaid, Vodka | **F4** |\n| Nerr | **F5** |\n| Any, on a pad | **RB + d-pad left** (R1 + left) |\n\n### Which .exe do I drag in?\n\n**1. Find it.** Start the game, press **Ctrl+Shift+Esc**, go to **Details** and find your emulator's .exe (the table\nbelow says which one).\n\n\n<p align=\"center\">\n  <img src=\"https://github.com/user-attachments/assets/5c43d157-2083-472a-81ad-18f623a956c4\" alt=\"Task Manager's Details tab with larp.exe selected\" width=\"100%\">\n</p>\n\n**2. Open its folder.** Right-click it and pick **Open file location**: a folder opens with the .exe selected. Leave\nthat folder open and close the game.\n\n<p align=\"center\">\n  <img src=\"https://github.com/user-attachments/assets/2d5fd303-1e26-4acd-b3f0-8b48de2f9c75\" alt=\"Right-click larp.exe, Open file location: its folder opens with larp.exe selected\" width=\"100%\">\n</p>\n\n**3. Drag it in.** Run `install.bat`, press **2**, drag that .exe onto the window and press **Enter**.\n<p align=\"center\">\n  <img src=\"https://github.com/user-attachments/assets/3d3e0033-87cf-4ef2-8147-54eb56b41ba0\" alt=\"install.bat: press 2, drag larp.exe in, press Ent",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-12-14T15:02:29.731856"
+  },
+  {
+    "basic_info": {
+      "name": "GOW3rehooked",
+      "full_name": "cuesta4/GOW3rehooked",
+      "owner": "cuesta4",
+      "description": "GOW3rehooked - the definitive GOW3 Remastered experience on PC. ",
+      "url": "https://github.com/cuesta4/GOW3rehooked",
+      "clone_url": "https://github.com/cuesta4/GOW3rehooked.git",
+      "ssh_url": "git@github.com:cuesta4/GOW3rehooked.git",
+      "homepage": "",
+      "created_at": "2026-11-17T23:06:07Z",
+      "updated_at": "2026-12-14T13:10:51Z",
+      "pushed_at": "2026-12-13T22:18:32Z"
+    },
+    "stats": {
+      "stars": 505,
+      "forks": 16,
+      "watchers": 505,
+      "open_issues": 18,
+      "size": 61493
+    },
+    "tech_info": {
+      "language": "C++",
+      "languages": {
+        "C++": 15741301,
+        "C": 244828,
+        "Python": 205802,
+        "JavaScript": 70350,
+        "PowerShell": 58357,
+        "HLSL": 54447,
+        "CMake": 11731,
+        "Go": 9122,
+        "Shell": 5518,
+        "Awk": 820,
+        "Batchfile": 151
+      },
+      "license": null,
+      "topics": []
+    },
+    "content": {
+      "readme": "<p align=\"center\"><img src=\"assets/logo.png\" alt=\"GOW3rehooked\" width=\"600\"></p>\n\n<p align=\"center\"><i>“Your pawn has failed you, Gaia. Perhaps you should have chosen the other one!”</i></p>\n\n---\n\n![God of War III Rehooked title menu](assets/screenshots/title-menu.png)\n\nGOW3rehooked lets you play God of War III Remastered on Windows and Linux PCs. The same developer who created the original GOW3 build for shadPS4 made it with a lot of love, care and obsession for performance.\n\nNo game code or assets are included. You need your own copy of the game.\n\n<p align=\"center\">\n  <br>\n  <a href=\"https://github.com/cuesta4/GOW3rehooked/releases/latest\">\n    <img src=\"assets/download-button.svg\" alt=\"Download latest release\" width=\"286\" height=\"58\">\n  </a>\n  <br><br>\n</p>\n\n> [!IMPORTANT]\n> GOW3rehooked is independent from shadPS4. Please don't take questions or bug reports about it to the shadPS4 developers. Use the [Issues](../../issues) page of this repository.\n\n<br>\n\n[Requirements](#requirements) | [Installation](#installation) | [Performance](#performance) | [Features](#features) | [Settings](#settings) | [Troubleshooting](#troubleshooting) | [Opening issues](#opening-issues) | [Credits](#credits) | [License](#license)\n\n<br>\n\n## Requirements\n\n<p align=\"center\"><img src=\"assets/minimum-requirements.png\" alt=\"Minimum requirements: Intel Core 4th-gen (Haswell) or AMD Ryzen 1000 CPU, NVIDIA GeForce GTX 950 or AMD Radeon 5300 GPU, 16 GB RAM, 48 GB storage\" width=\"80%\"></p>\n\n| Component | Requirement |\n| --- | --- |\n| Operating system | Windows 10 or 11, or Linux x86-64 |\n| Intel CPU | 4th-generation Core (Haswell) or newer for the standard build. |\n| AMD CPU | Ryzen 1000 or newer for the standard build. |\n| AMD GPU | Radeon RX 5300 (RDNA 1) or newer. Vega and Polaris: experimental. |\n| NVIDIA GPU | GeForce GTX 950 or newer. |\n| Intel GPU | UHD Graphics: experimental. Arc and Xe: untested. |\n| Memory | 16 GB of RAM recommended |\n| Game | God of War III Remastered, European (CUSA01715) or American (CUSA01623) release, updated to version 1.02 |\n\nThe standard build requires an x86-64-v3 CPU (including AVX2, BMI1/2, FMA, F16C, LZCNT and MOVBE). Six cores or more are recommended.\n\nThe experimental AVX1 build may work on some CPUs older than 4th-generation Intel Core or AMD Ryzen 1000. The same GPU requirements apply. Feel free to [report any issues](#reporting-bugs).\n\nThe renderer requires Vulkan 1.3 with depth clip control, push descriptors, conditional rendering, sparse buffer residency and min/max sampler filtering, and uses shader objects where the driver has them. Experimental fallbacks support older GPUs without them (AMD Vega/Polaris, Intel UHD Graphics; Arc/Xe untested, but should also work). Please update to the latest drivers. On Linux, Radeon also needs `VK_KHR_maintenance5`.\n\n## Installation\n\nOnly use the AVX1 build if your CPU doesn't meet the requirements for the standard build.\n\n### Windows\n\n1. Download `GOW3rehooked-Windows-x86_64.zip` (standard) or `GOW3rehooked-Windows-x86_64-AVX1.zip` (AVX1) from the [Releases](../../releases/latest) page.\n2. Extract the ZIP into the game folder, next to `eboot.bin`:\n\n   ```text\n   God of War III\\\n   ├── eboot.bin\n   ├── sce_module\\\n   ├── sce_sys\\\n   ├── EXEC\\ ...\n   ├── gow3.exe\n   ├── gow3_debug.cmd\n   ├── licenses\\\n   └── _rehooked_\\      shader recipes, upscaler libraries and Controller Display images\n   ```\n\n3. Run `gow3.exe`. The first few launches may show the [shader preparation screen](#shaders-prepared-in-advance).\n4. Choose your settings under Rehooked in the title menu.\n\nWindows releases check for updates at startup. Choose **Yes** to install the same CPU variant and reopen the game, or **No** to skip that release. To see the offer again, delete `_rehooked_/settings/skipped-release.txt`. The previous `gow3.exe` is kept as `gow3.update.old`.\n\n### Linux\n\n1. Download `GOW3rehooked-Linux-x86_64.zip` (standard) or `GOW3rehooked-Linux-x86_64-AVX1.zip` (AVX1) from the [Releases](../../releases/latest) page.\n2. Extract the ZIP into the game folder, next to `eboot.bin`.\n3. Run `./gow3.AppImage`.\n\nOn startup, release AppImages offer to install the latest version for your CPU variant. Choose **Yes** to update both AppImages and restart, or **No** to skip that release. The previous game AppImage is kept as `gow3.AppImage.old`. To see a skipped release again, delete `_rehooked_/settings/skipped-release.txt` from the game folder.\n\nIf your extractor dropped the executable bits, run `chmod +x gow3*.AppImage`. On systems without FUSE, run `APPIMAGE_EXTRACT_AND_RUN=1 ./gow3.AppImage`. For [diagnostics](#reporting-bugs), use `./gow3_debug.AppImage` with the same prefix if needed.\n\nFor a source build, use Clang and LLD, a C++23 standard library such as libstdc++ 14, CMake, Ninja, NASM, Vulkan headers 1.4.328 or newer, `glslc`, shaderc, glslang, SPIRV-Tools, and libunwind. The [workflow](.github/workflows/windows.yml) lists the Ubuntu 24.04 packages. Run `bash build-fast.sh --relea",
+      "default_branch": "master"
+    },
+    "fetched_at": "2026-12-14T15:02:31.081092"
+  },
+  {
+    "basic_info": {
+      "name": "larpcity-neo",
+      "full_name": "larpcity/larpcity-neo",
+      "owner": "larpcity",
+      "description": "LarpCity Neo: experimental C++ edition of LarpCity. NOT the regular release (that is larpcity/larp).",
+      "url": "https://github.com/larpcity/larpcity-neo",
+      "clone_url": "https://github.com/larpcity/larpcity-neo.git",
+      "ssh_url": "git@github.com:larpcity/larpcity-neo.git",
+      "homepage": "",
+      "created_at": "2026-12-08T21:07:39Z",
+      "updated_at": "2026-12-14T14:31:29Z",
+      "pushed_at": "2026-12-14T14:26:07Z"
+    },
+    "stats": {
+      "stars": 479,
+      "forks": 42,
+      "watchers": 479,
+      "open_issues": 149,
+      "size": 45512
+    },
+    "tech_info": {
+      "language": "C++",
+      "languages": {
+        "C++": 17008519,
+        "Python": 306457,
+        "CMake": 220860,
+        "Rust": 100701,
+        "NASL": 32965,
+        "C": 27257,
+        "HLSL": 24647,
+        "PowerShell": 23434,
+        "Assembly": 11194,
+        "Shell": 1228
+      },
+      "license": "GNU General Public License v3.0",
+      "topics": []
+    },
+    "content": {
+      "readme": "# LarpCity Neo\n\nLarpCity Neo is an experimental C++ compatibility layer for Windows. Both editions include the Direct3D 12 renderer, shader translator, launcher and configuration tools.\n\n## Test 12\n\n[**Download the Windows FULL packages**](https://github.com/larpcity/larpcity-neo/releases/tag/neo-t12) · [**Controls**](CONTROLS.md) · [**Features and settings**](FEATURES.md)\n\nChoose the edition for your adapter. Check the ZIP against its matching SHA-256 file, then extract it into a new folder. Keep a backup of your settings and data. Open `LarpNeo.exe`, choose an input mode and select **Play**. Updated shader metadata can add preparation time on the first run.\n\n| What changed | What to expect |\n| --- | --- |\n| NVIDIA memory | Cards with up to 8 GiB of dedicated memory use smaller buffer blocks. Tier 2 devices in this group share compact texture heaps. Neither setting lowers image quality. |\n| NVIDIA shader compatibility | Adapters with a maximum wave size of 32 now use SDK-compatible metadata. The 64-lane compatibility path remains available. |\n| AMD shader compatibility | Neo reads uniform pixel shader descriptor indices from the first active lane. On identified RDNA 2 adapters one compute shader keeps distinct indices for different lanes. |\n| AMD preparation | When available Windows commit falls below 4 GiB, at most two workers start speculative pipelines. Other workers can still serve immediate requests. Normal preparation resumes at 6 GiB of headroom. |\n| Both editions | Neo submits the final buffer comparison separately so preceding copies can finish their state transitions. The buffer allocator rechecks free space before keeping a new block. |\n\n**Verification still needed.** Device removal, driver hangs and visual artifacts remain under investigation. If the problem returns, follow the [diagnostics guide](FEATURES.md#troubleshooting-and-private-diagnostics) and add the build, adapter, driver and steps to [the matching issue](https://github.com/larpcity/larpcity-neo/issues). Review reports for personal information before sharing.\n\nThanks to [iceboerg00 and the larp-amd contributors](https://github.com/iceboerg00/larp-amd) for the [pixel shader investigation](https://github.com/iceboerg00/larp-amd/commit/9fc9808c00c3ed28ab7eeccb53e10101b77e18b3) and [RDNA 2, preparation and queue-ordering work](https://github.com/iceboerg00/larp-amd/commit/3b762b79156dc5cef91aef785ef18b902bef998b). Neo adapts those findings to its C++ implementation. Thanks to everyone who shared crash reports and comparison runs.\n\n## Development after Test 12\n\nThe changes below are on `main`. The Test 12 downloads above are unchanged.\n\n| Area | Change | Contributors |\n| --- | --- | --- |\n| Command recording | Claim list state and resource records per operation. Readers and competing recorders wait for exclusive access. | [leixner](https://github.com/leixner) [#385](https://github.com/larpcity/larpcity-neo/pull/385) |\n| Memory reports | Count refusals separately for the streaming budget and arena space, and calculate per-minute rates only for timed reports. | [starmrgamer123-hub](https://github.com/starmrgamer123-hub) [#402](https://github.com/larpcity/larpcity-neo/pull/402) |\n| Startup timing | Measure pipeline startup across midnight and UTC offsets, and flag unusable timestamps as unknown. | [starmrgamer123-hub](https://github.com/starmrgamer123-hub) [#404](https://github.com/larpcity/larpcity-neo/pull/404) |\n| GPU diagnostics | Report device loss, removal codes, diagnostic availability and subsequent pipeline errors. | [starmrgamer123-hub](https://github.com/starmrgamer123-hub) [#403](https://github.com/larpcity/larpcity-neo/pull/403) |\n| Build diagnostics | Read current build names and identify adapters when DXGI and Windows report different vendors. | [starmrgamer123-hub](https://github.com/starmrgamer123-hub) [#406](https://github.com/larpcity/larpcity-neo/pull/406) |\n| Capture comparison | Compare render targets by frame and pass, locate the first difference above a threshold and flag unusual pixel patterns. | [starmrgamer123-hub](https://github.com/starmrgamer123-hub) [#409](https://github.com/larpcity/larpcity-neo/pull/409) |\n| Command validation | Check copy regions, depth and stencil clears, indirect arguments and query destinations before recording. | [starmrgamer123-hub](https://github.com/starmrgamer123-hub) [#408](https://github.com/larpcity/larpcity-neo/pull/408) |\n| Sampler compatibility | Check sampler settings and use point mip selection with anisotropic filtering on supported devices. | [starmrgamer123-hub](https://github.com/starmrgamer123-hub) [#410](https://github.com/larpcity/larpcity-neo/pull/410) |\n| GPU timing | Show per-queue gaps in benchmark reports with separate window medians and frame-weighted averages. | [starmrgamer123-hub](https://github.com/starmrgamer123-hub) [#405](https://github.com/larpcity/larpcity-neo/pull/405) |\n| Descriptor staging | Let readers share cached views and avoid updating the range",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-12-14T15:02:32.369317"
+  }
+]

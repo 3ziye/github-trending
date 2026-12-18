@@ -1,0 +1,1030 @@
+[
+  {
+    "basic_info": {
+      "name": "sculta",
+      "full_name": "wrong-nebula/sculta",
+      "owner": "wrong-nebula",
+      "description": "A 1.2 MB pure-Rust 3D modeling engine for AI agents, an independent alternative to headless Blender: B-rep modeling, CLI, and MCP server",
+      "url": "https://github.com/wrong-nebula/sculta",
+      "clone_url": "https://github.com/wrong-nebula/sculta.git",
+      "ssh_url": "git@github.com:wrong-nebula/sculta.git",
+      "homepage": null,
+      "created_at": "2026-12-02T18:09:07Z",
+      "updated_at": "2026-12-18T06:00:19Z",
+      "pushed_at": "2026-12-14T15:15:39Z"
+    },
+    "stats": {
+      "stars": 31550,
+      "forks": 2411,
+      "watchers": 31550,
+      "open_issues": 287,
+      "size": 31160
+    },
+    "tech_info": {
+      "language": "Rust",
+      "languages": {
+        "Rust": 3675482,
+        "Python": 1215284,
+        "TypeScript": 164250,
+        "JavaScript": 139835,
+        "Jupyter Notebook": 23447,
+        "PowerShell": 2218,
+        "Shell": 2134,
+        "Dockerfile": 621
+      },
+      "license": "GNU General Public License v3.0",
+      "topics": [
+        "3d",
+        "3mf",
+        "ai-agents",
+        "cad",
+        "gltf",
+        "mcp",
+        "rust",
+        "step"
+      ]
+    },
+    "content": {
+      "readme": "# Sculta\n\n**A ~1.7 MB native / ~0.8 MB WASM pure-Rust headless 3D polyhedral modeling engine built for AI agents — CLI, WASM, and MCP server.**\n\n<p align=\"center\">\n  <img src=\"assets/readme_hero.png\" alt=\"Sculta — Pure-Rust Rewrite of Headless Blender for AI Agents\" width=\"100%\" />\n</p>\n\nSculta replaces headless Blender's 3D mesh modeling, boolean, and studio-preview workflow for AI agents with a single pure-Rust binary—trading the 953 MB desktop stack and brittle `bpy` scripting for a compact declarative pipe language (`Sculta-Pipe`), semantic edge/face selectors, strict-by-default manifold CSG booleans, transactional snapshots, and a built-in zero-GPU studio renderer.\n\n| Metric | Stock Headless Blender 5.3 (`bpy`) | **Sculta** | Improvement |\n|---|---:|---:|---:|\n| **Cold-Start Eval + GLB Export** | 1,306.8 ms | **15.3 ms** 8-model suite (`3.9 ms` batch flange) | **~77×–89× faster** |\n| **Completion Tokens (12-model avg)** | 294,661 total | **84,551 total** | **3.49× fewer** (up to **15.5×**) |\n| **Pass Rate (12 models / 9 labs)** | 79.1% (`bpy`) | **95.5% – 100%** | **+16.4 pp** |\n| **Binary / Install Footprint** | 953 MB | **~1.7–1.8 MB** native (**~0.8–0.99 MB** WASM) | **~530× smaller** |\n| **Peak Memory RSS** | 223 MB | **~6–14 MB** (`6.1 MB` macOS / `13.5 MB` Linux) | **~16×–36× less RAM** |\n| **MCP Tool Schema Budget** | — | **900 `o200k` tokens** (4 tools, Native = WASM) | Fused 1-turn `eval+out[]` |\n\n---\n\n## Features\n\n- **Declarative `Sculta-Pipe` Language:** Chain primitives and ops cleanly (`box | bevel | shell | cut`) with semantic selectors (`vertical`, `top_rim`, `bottom_rim`, `outer_rim`, `top`, `sides`)—zero fragile integer vertex indices.\n- **Fast, Watertight Pure-Rust Kernel:** Double-precision polyhedral mesh kernel (watertight manifold polygons/triangles), BVH-localized booleans with automatic batch chunking & fallback for multi-hole patterns, Link-Condition coplanar mesh simplification, ring-preserving bevels, shell/solidify, crease-aware Catmull-Clark subsurf, `pipe`, `loft` (`segs` 8..128), helical `thread`, `sweep`, `text3d`, and `pattern_linear`/`pattern_radial`.\n- **Spatial Constraints, Feature Queries & Deterministic Craftsmanship Lint:** Relational placement (`| on(base)`, `| align(axis, min|center|max, val)`), BVH-accelerated 3D `clearance(a, b)`, 2D `section(part, z)` loop/area queries, deterministic `features(part)` geometric fact extraction (planes, bores/bosses, symmetry, `min`/`p01`/`med` wall thickness — cached lazily per part and available via `sculta inspect <mesh>` or MCP `inspect(part=...)`), Euler genus (`g`) diagnostics, and `sculta lint` / `--critique` / MCP `inspect({ lint: true })` (zero-ML-weight craftsmanship checks + pairwise assembly contact graph: `INTERSECTING`, `CONTACT`, `NEAR_GAP`, `DISJOINT`; emits 0 extra tokens on clean builds).\n- **Zero-GPU Rendering & Blueprints:** Built-in 4-view (`quad`) or single-view (`front|back|right|left|top|iso`) studio PNG renderer with branchless SSAO-lite + depth silhouettes + L1-streaming pure-Rust Deflate compression (`~20–75 KB` PNG in ~2.8 ms), plus dimensioned 1200×900 vector SVG technical blueprints (`sculta draw`).\n- **Geometry Import, Decimation & Export:** Pure-Rust `.glb` (glTF 2.0 Y-up geometry, node transforms, and PBR factors — see [what survives a `.glb` round trip](docs/reference/language-and-formats.md#what-survives-a-glb-import--export-round-trip)), `.obj`, and `.stl` importers (`load(\"item.glb\")`), topology-preserving QEM mesh decimation (`| decimate(0.5)`), native `.glb` (PBR factors + generated LSCM UVs via `unwrap()`), analytic B-Rep ISO 10303-21 `.step` AP214 (lifts `PLANE`, `CYLINDRICAL_SURFACE`, `CONICAL_SURFACE`, `SPHERICAL_SURFACE`, and `TOROIDAL_SURFACE` with exact `LINE`/`CIRCLE`/`ELLIPSE`/C¹ `B_SPLINE_CURVE` edges, verified against OpenCASCADE 8.0, with automatic watertight planar-facet fallback for deformed/imported meshes), `.3mf`, `.stl`, `.obj`, `.svg`, `.png`, and export-only `.blend` (via optional local Blender bridge; see the [format matrix](docs/reference/language-and-formats.md#export-and-import-formats)). Declare your model unit with `units(\"mm\")` (or `sculta eval --unit mm`; default metres) and `.3mf`/`.step` carry it, `.glb` is scaled to metres.\n- **Optional Headless Server (`sculta-server`):** Separate opt-in HTTP/1.1 worker crate (`cargo build --release -p sculta-server`, compact static binary, `< 5 MB` scratch `Dockerfile`) with zero impact on the core `sculta` CLI, `sculta-mcp`, or `sculta` npm/WASM bundle.\n\n---\n\n## Quickstart\n\n### Option 1 — Zero-Install via npm (Cross-Platform WASM)\n\n```bash\nnpx -y sculta-3d eval --strict --out flange.glb --render flange.png --draw flange.svg <<'EOF'\nflange = box(4, 2, 0.4)\n  | mat(\"brushed_steel\", color=(0.55, 0.68, 0.85), metallic=0.9, roughness=0.25)\n  | cut(cyl(0.5, 1))\n  | cut(cyl(0.25, 1), at=[(-1.4,-0.5,0), (-1.4,0.5,0), (1.4,-0.5,0), (1.4,0.5,0)])\nsection(flange, 0.0)\nEOF\n```\n\n### Option 2 — Build Native Rust Binary (~1.7–1.8 MB)\n\n``",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-12-18T06:02:48.644211"
+  },
+  {
+    "basic_info": {
+      "name": "rscode",
+      "full_name": "rokartur/rscode",
+      "owner": "rokartur",
+      "description": "Visual Studio Code, rebuilt in Rust",
+      "url": "https://github.com/rokartur/rscode",
+      "clone_url": "https://github.com/rokartur/rscode.git",
+      "ssh_url": "git@github.com:rokartur/rscode.git",
+      "homepage": "https://rscode.app",
+      "created_at": "2026-11-25T10:08:13Z",
+      "updated_at": "2026-12-18T06:01:57Z",
+      "pushed_at": "2026-12-18T02:40:16Z"
+    },
+    "stats": {
+      "stars": 12936,
+      "forks": 763,
+      "watchers": 12936,
+      "open_issues": 304,
+      "size": 1349416
+    },
+    "tech_info": {
+      "language": "Rust",
+      "languages": {
+        "Rust": 22776485,
+        "TypeScript": 543782,
+        "JavaScript": 237208,
+        "Shell": 97601,
+        "Python": 38164,
+        "HTML": 37321,
+        "Swift": 18942,
+        "CSS": 8280,
+        "Inno Setup": 7964,
+        "PowerShell": 5616,
+        "Dockerfile": 3785,
+        "Nix": 2851,
+        "Jupyter Notebook": 1066,
+        "PHP": 7,
+        "C": 2,
+        "Go": 2,
+        "Hack": 2,
+        "Java": 2,
+        "Makefile": 2,
+        "RenderScript": 2,
+        "Ruby": 2,
+        "SCSS": 2
+      },
+      "license": "Apache License 2.0",
+      "topics": []
+    },
+    "content": {
+      "readme": "<h1 align=\"center\">\n  <img src=\"port/assets/readme-banner.png\" alt=\"RSCode — Visual Studio Code, rebuilt in Rust\" width=\"100%\">\n</h1>\n\n<p align=\"center\">\n  <a href=\"#download\"><b>Download</b></a>\n  &nbsp;·&nbsp;\n  <a href=\"#benchmark\">Benchmark</a>\n  &nbsp;·&nbsp;\n  <a href=\"#coverage\">Coverage</a>\n  &nbsp;·&nbsp;\n  <a href=\"#translation\">Translation</a>\n  &nbsp;·&nbsp;\n  <a href=\"#build\">Build</a>\n</p>\n\n<p align=\"center\">\n  Use your VS Code settings, shortcuts and extensions on macOS, Linux and Windows.\n</p>\n\n## Benchmark\n\n[Compare RSCode with VS Code and Zed in the latest release notes](https://github.com/rokartur/rscode/releases/latest).\n\n![RSCode editing its own Rust source in the Dark Modern theme](port/assets/readme-editor.png)\n\n## Coverage\n\n<!-- coverage:start -->\n![650 of 678 items done. 414 of the 442 parts of VS Code 1.151.0 the port covers match upstream 1:1.](port/assets/coverage.svg)\n\nThe [ledger](port/ledger.md) tracks 442 parts and 236 milestone tasks. A part matches VS Code 1:1 when upstream tests or a named check against VS Code pass. The count excludes 156 parts left out by design.\n\n<details><summary>28 parts with open gaps · Area and milestone details</summary>\n\nEach part counts once, even when several issues describe its gaps.\n\n- `workbench/contrib/webview` · 8 gaps · [#595](https://github.com/rokartur/rscode/issues/595), [#444](https://github.com/rokartur/rscode/issues/444), [#414](https://github.com/rokartur/rscode/issues/414), [#402](https://github.com/rokartur/rscode/issues/402), [#864](https://github.com/rokartur/rscode/issues/864), [#366](https://github.com/rokartur/rscode/issues/366), [#14](https://github.com/rokartur/rscode/issues/14)\n- `editor/browser` · 5 gaps · [#526](https://github.com/rokartur/rscode/issues/526), [#477](https://github.com/rokartur/rscode/issues/477), [#455](https://github.com/rokartur/rscode/issues/455), [#421](https://github.com/rokartur/rscode/issues/421), [#420](https://github.com/rokartur/rscode/issues/420)\n- `workbench/contrib/scm` · 3 gaps\n- `platform/files` · 2 gaps · [#631](https://github.com/rokartur/rscode/issues/631), [#301](https://github.com/rokartur/rscode/issues/301)\n- `platform/globalKeybindings` · 2 gaps\n- `workbench/contrib/codeEditor` · 2 gaps · [#370](https://github.com/rokartur/rscode/issues/370), [#326](https://github.com/rokartur/rscode/issues/326)\n- `workbench/parts/editor` · 2 gaps · [#601](https://github.com/rokartur/rscode/issues/601), [#341](https://github.com/rokartur/rscode/issues/341)\n- `workbench/parts/titlebar` · 2 gaps · [#282](https://github.com/rokartur/rscode/issues/282), [#564](https://github.com/rokartur/rscode/issues/564)\n- `workbench/services/views` · 2 gaps · [#464](https://github.com/rokartur/rscode/issues/464), [#634](https://github.com/rokartur/rscode/issues/634)\n- `extension/typescript-language-features` · 1 gap · [#422](https://github.com/rokartur/rscode/issues/422)\n- `mainthread/MainThreadTextEditors` · 1 gap · [#601](https://github.com/rokartur/rscode/issues/601)\n- `mainthread/MainThreadTreeViews` · 1 gap · [#241](https://github.com/rokartur/rscode/issues/241)\n- `platform/dialogs` · 1 gap · [#394](https://github.com/rokartur/rscode/issues/394)\n- `platform/environment` · 1 gap · [#352](https://github.com/rokartur/rscode/issues/352)\n- `platform/launch` · 1 gap · [#161](https://github.com/rokartur/rscode/issues/161)\n- `platform/markdown` · 1 gap · [#454](https://github.com/rokartur/rscode/issues/454)\n- `platform/window` · 1 gap · [#393](https://github.com/rokartur/rscode/issues/393)\n- `platform/workspaces` · 1 gap · [#368](https://github.com/rokartur/rscode/issues/368)\n- `seam/bun-runtime` · 1 gap · [#226](https://github.com/rokartur/rscode/issues/226)\n- `workbench/contrib/markers` · 1 gap · [#451](https://github.com/rokartur/rscode/issues/451)\n- `workbench/contrib/terminal` · 1 gap · [#897](https://github.com/rokartur/rscode/issues/897)\n- `workbench/contrib/testing` · 1 gap · [#466](https://github.com/rokartur/rscode/issues/466)\n- `workbench/parts/views` · 1 gap · [#452](https://github.com/rokartur/rscode/issues/452)\n- `workbench/services/contextmenu` · 1 gap · [#716](https://github.com/rokartur/rscode/issues/716)\n- `workbench/services/history` · 1 gap · [#173](https://github.com/rokartur/rscode/issues/173)\n- `workbench/services/storage` · 1 gap · [#240](https://github.com/rokartur/rscode/issues/240)\n- `workbench/services/textfile` · 1 gap · [#719](https://github.com/rokartur/rscode/issues/719)\n- `workbench/services/themes` · 1 gap · [#367](https://github.com/rokartur/rscode/issues/367)\n\n**Parts by area**\n\n- Built-in extensions: languages, themes, Git, Markdown, npm · 89 verified, 1 with gaps, 6 left out\n- Workbench features: debug, Git, terminal, search, settings, extensions view · 67 verified, 6 with gaps, 34 left out\n- Platform services: files, configuration, keybindings, windows, updates · 61 verified, 8 with gaps, 43 left out\n- Workbench services: editors, views, layout, themes, storage · 61 verified, 6 wit",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-12-18T06:02:49.925804"
+  },
+  {
+    "basic_info": {
+      "name": "nvdriver",
+      "full_name": "nvdriver/nvdriver",
+      "owner": "nvdriver",
+      "description": "Clean-room Rust Linux kernel driver for NVIDIA GPUs (Maxwell through Blackwell) with stock 580/620 CUDA, NVML, Vulkan, and DRM/KMS compatibility",
+      "url": "https://github.com/nvdriver/nvdriver",
+      "clone_url": "https://github.com/nvdriver/nvdriver.git",
+      "ssh_url": "git@github.com:nvdriver/nvdriver.git",
+      "homepage": null,
+      "created_at": "2026-11-27T20:42:34Z",
+      "updated_at": "2026-12-18T06:02:04Z",
+      "pushed_at": "2026-12-18T02:58:52Z"
+    },
+    "stats": {
+      "stars": 9364,
+      "forks": 1173,
+      "watchers": 9364,
+      "open_issues": 415,
+      "size": 94596
+    },
+    "tech_info": {
+      "language": "Rust",
+      "languages": {
+        "Rust": 35286431,
+        "Python": 9621700,
+        "C": 6371972,
+        "Shell": 513892,
+        "Java": 208157,
+        "Makefile": 183959,
+        "Cuda": 51457,
+        "Assembly": 25343,
+        "JavaScript": 21448,
+        "C++": 16376,
+        "ASL": 1424,
+        "Linker Script": 106
+      },
+      "license": "MIT License",
+      "topics": [
+        "cuda",
+        "drm",
+        "gpu-driver",
+        "linux-kernel",
+        "nvidia",
+        "open-source-driver",
+        "rust",
+        "vulkan"
+      ]
+    },
+    "content": {
+      "readme": "# nvdriver\n\n<img width=\"2172\" height=\"724\" alt=\"image\" src=\"https://github.com/user-attachments/assets/a8c2c70c-a365-4ad2-a738-7e89e749555e\" />\n\n> **Platform:** This is the **Linux** driver repository. For Windows, see **[`nvdriver/nvdriver-windows`](https://github.com/nvdriver/nvdriver-windows)**.\n\nI am taking applications for co-maintainer, if you have been contributing and wish to help maintain this project, please reach out.  eric@quixi.ai\n\n`nvdriver` (`nvidia_rs.ko`) is a clean-room, open-source `#![no_std]` Rust Linux kernel driver for NVIDIA GPUs. The goal is a full drop-in replacement for NVIDIA's proprietary kernel driver across core Linux hardware support, CUDA compute, 3D graphics (Vulkan/OpenGL), and Linux desktop video output (Wayland/X11/KMS), without the software restrictions NVIDIA ships in the closed driver.\n\nIt works with unmodified NVIDIA userspace (`libcuda.so`, `libnvidia-ml.so`, `nvidia-smi`, `NVENC`/`NVDEC`, PyTorch, cuDNN, NCCL, `llama.cpp`, Vulkan/OpenGL) and ships both standalone companion modules (`nvidia_rs_modeset.ko`, `nvidia_rs_drm.ko`, `nvidia_rs_peermem.ko`) and `CONFIG_MODVERSIONS` bridges for stock `nvidia-uvm.ko` and `nvidia-modeset.ko`/`nvidia-drm.ko`. One codebase covers pre-GSP GPUs (Maxwell, Pascal, Volta) alongside Turing, Ampere, Hopper, Ada Lovelace, Blackwell, and Rubin.\n\nOn Tesla V100 (`GV100`), `nvdriver` also supports opt-in HBM2 overclocking to 1107 MHz (V100S factory spec, +26.2% memory bandwidth, `1,041.7 GB/s` per card / `8.33 TB/s` across 8x V100) using `v100_hbm_ndiv=82`, along with dynamic P0 boost (`1290 MHz` default / `1425 MHz` configurable, `1380 MHz` XBAR, 1 Hz thermal guard) and live `nvidia-smi` / `hwmon` telemetry. The V100 HBM2 clock unlock builds on the hardware work of [arikamidotnet](https://github.com/arikamidotnet) and [FBR-ROM/FBR-RAM-Downloader](https://github.com/FBR-ROM/FBR-RAM-Downloader).\n\n---\n\n## Goals\n\n- **Core Linux driver:** Native `#![no_std]` Rust bring-up for Maxwell through Blackwell and Rubin. Handles PCI/MMU/Pre-GSP and GSP-RM boot, `nvidia-smi`/NVML, `/sys/class/hwmon` sensors, clocks/power/thermals, NVENC/NVDEC, multi-GPU P2P/NVLink/RDMA, S3/RTD3 suspend, and both `x86_64` and `arm64`.\n- **CUDA and compute:** Drop-in support for unmodified `libcuda.so`, UVM, PyTorch, cuDNN, NCCL, and `llama.cpp`, matching or beating the proprietary driver where hardware locks can be removed.\n- **3D graphics (Vulkan and OpenGL):** Full hardware-accelerated rendering and compute with unmodified Vulkan and OpenGL stacks, including headless and PRIME render offload on datacenter and mining cards.\n- **Linux desktop (video output):** Native display output for Wayland and X11 through `nvidia_rs_modeset.ko` and `nvidia_rs_drm.ko`: VBIOS DCB connector enumeration, KMS CRTC/plane/encoder pipelines, DP/HDMI/eDP link training, EDID, hotplug, and VRR/G-Sync on display-capable cards.\n\n---\n\n## What It Does Today\n\n- **Unmodified userspace compatibility:** Runs stock `libcuda.so`, `libnvidia-ml.so`, `nvidia-smi`, `libnvidia-encode.so`, `libnvcuvid.so`, Vulkan/OpenGL userspace, PyTorch, cuDNN, NCCL, and `llama.cpp`, plus stock `nvidia-uvm.ko` and `nvidia-modeset.ko`/`nvidia-drm.ko` via version-aware bridges.\n- **No artificial software locks:** Enables PCIe and Dynamic BAR1 P2P (`RMDynBar1P2PEnable=1` + `RMDisableFeatureDisablement=1`, plus optional PCIe P2P Atomics), Resizable BAR1 by default, native Linux `dma-buf` + `P2PDMA` / GPUDirect RDMA, unrestricted NVENC sessions and telemetry, full compute on mining cards (`CMP 100-210`, `170HX`, `90HX`, `70HX`, `50HX`, `40HX`, `30HX`, `P102-100`), opt-in SM Speed-Select FP32-accumulate Tensor unlock (`unlock_tensor_fp32_acc=1`), unprivileged hardware profiling (`unpriv_profiling=1` by default for non-root `ncu`/`nsys`/CUPTI), zero-reboot ECC toggle (`disable_ecc=1`), and vGPU/SR-IOV without CPUID or GRID licensing timers.\n- **Opt-in HBM2/HBM2e and GDDR5X memory tuning:** Supports live runtime-writable HBM2 clock scaling on V100 (`v100_hbm_ndiv=82` for `1107 MHz` / +26.2% bandwidth, stock `877.5 MHz` by default for safety across all cards), multi-gen HBM2/HBM2e profiles for P100 and A100 (`p100_hbm_ndiv`, `ga100_hbm_ndiv`, verified with `tools/hbm_gate.py`), and Pascal GP102/GP104 GDDR5X timing profiles (`gddr5x_timing_profile`), with per-partition lock checks, automatic rollback on error, and clean restore on unload.\n- **Native telemetry (`nvidia-smi` + `/sys/class/hwmon`):** Exposes per-GPU Linux `hwmon` sensors (`temp1_input`, `power1_average`, `in0_input`, `gpc_clock_mhz`, `mem_clock_mhz`, `gpu_util_pct`, `mem_util_pct` for `lm-sensors`, `btop`, `nvtop`, Prometheus `node_exporter`) alongside NVML/RMAPI telemetry (PROM BIT VBIOS version, `NV_PPWR_PMU_IDLE_COUNT` GPU/memory utilization, and PMGR I2C INA3221 power readings).\n- **x86_64 and ARM64 PCIe (`ARCH=arm64`):** Builds for `x86_64-unknown-none` and `aarch64-unknown-none` (`-C target-feature=-neon,-fp-armv8`) with explicit non-coherent DMA cache sync (`dma_s",
+      "default_branch": "master"
+    },
+    "fetched_at": "2026-12-18T06:02:51.199907"
+  },
+  {
+    "basic_info": {
+      "name": "fast-anything",
+      "full_name": "EL4CTEO/fast-anything",
+      "owner": "EL4CTEO",
+      "description": "Fix the 5% that's slow. Give it the command that feels slow: it profiles the run, tries changes in a private copy and proves the time saved, with the diff and the memory cost. CLI, MCP server and plugin for coding agents.",
+      "url": "https://github.com/EL4CTEO/fast-anything",
+      "clone_url": "https://github.com/EL4CTEO/fast-anything.git",
+      "ssh_url": "git@github.com:EL4CTEO/fast-anything.git",
+      "homepage": "https://fastanything.com",
+      "created_at": "2026-11-21T14:40:27Z",
+      "updated_at": "2026-12-18T05:41:19Z",
+      "pushed_at": "2026-12-18T01:22:47Z"
+    },
+    "stats": {
+      "stars": 7806,
+      "forks": 621,
+      "watchers": 7806,
+      "open_issues": 2,
+      "size": 3916
+    },
+    "tech_info": {
+      "language": "Rust",
+      "languages": {
+        "Rust": 3899532,
+        "JavaScript": 582034,
+        "Python": 357883,
+        "TypeScript": 314222,
+        "C#": 73117,
+        "Java": 39206,
+        "PHP": 27222,
+        "Ruby": 24537,
+        "C++": 23170,
+        "R": 22200,
+        "C": 21992,
+        "PowerShell": 17637,
+        "Go": 11424,
+        "Swift": 6289,
+        "Go Template": 2461,
+        "Batchfile": 366
+      },
+      "license": "Apache License 2.0",
+      "topics": [
+        "agent-skills",
+        "ai-agents",
+        "claude-code",
+        "claude-code-plugin",
+        "codex",
+        "developer-tools",
+        "ffi",
+        "mcp",
+        "mcp-server",
+        "napi-rs",
+        "nodejs",
+        "optimization",
+        "performance",
+        "profiler",
+        "pyo3",
+        "python",
+        "rewrite-it-in-rust",
+        "ruby",
+        "rust",
+        "typescript"
+      ]
+    },
+    "content": {
+      "readme": "<p align=\"center\">\n  <picture>\n    <source media=\"(prefers-color-scheme: light)\" srcset=\"docs/assets/wordmark-gap-on-light.svg\">\n    <img src=\"docs/assets/wordmark-gap.svg\" alt=\"Fast Anything\" width=\"460\">\n  </picture>\n</p>\n\n<p align=\"center\">\n  <a href=\"https://trendshift.io/repositories/371252\" target=\"_blank\" rel=\"noopener noreferrer\"><img src=\"https://trendshift.io/api/badge/trendshift/repositories/371252/daily?language=Rust\" alt=\"EL4CTEO/fast-anything: Rust repository of the day on Trendshift\" width=\"250\" height=\"55\"></a>\n</p>\n\n<p align=\"center\">\n  <a href=\"https://www.npmjs.com/package/@el4cteo/fast-anything\"><img src=\"https://img.shields.io/npm/v/@el4cteo/fast-anything?color=f74c00&label=npm\" alt=\"npm\"></a>\n  <a href=\"https://crates.io/crates/fast-anything\"><img src=\"https://img.shields.io/crates/v/fast-anything?color=f74c00\" alt=\"crates.io\"></a>\n  <a href=\"https://github.com/EL4CTEO/fast-anything/actions/workflows/ci.yml\"><img src=\"https://github.com/EL4CTEO/fast-anything/actions/workflows/ci.yml/badge.svg\" alt=\"CI\"></a>\n  <a href=\"https://github.com/EL4CTEO/fast-anything/stargazers\"><img src=\"https://img.shields.io/github/stars/EL4CTEO/fast-anything?color=f74c00\" alt=\"GitHub stars\"></a>\n  <img src=\"https://img.shields.io/badge/Python%20%C2%B7%20Node%20%C2%B7%20TypeScript%20%C2%B7%20Ruby%20%C2%B7%20Java%20%C2%B7%20Kotlin%20%C2%B7%20Go%20%C2%B7%20PHP%20%C2%B7%20C%20%C2%B7%20C%2B%2B%20%C2%B7%20CUDA%20%C2%B7%20Swift%20%C2%B7%20C%23%20%C2%B7%20R%20%C2%B7%20PowerShell-2563eb\" alt=\"Python, Node, TypeScript, Ruby, Java, Kotlin, Go, PHP, C, C++, CUDA, Swift, C#, R, PowerShell\">\n  <img src=\"https://img.shields.io/badge/Claude%20Code-plugin-d97757\" alt=\"Claude Code plugin\">\n  <img src=\"https://img.shields.io/badge/MCP-server-555\" alt=\"MCP server\">\n  <a href=\"#license\"><img src=\"https://img.shields.io/badge/license-MIT%20%7C%20Apache--2.0-555\" alt=\"MIT or Apache-2.0\"></a>\n</p>\n\n# Fast Anything\n\nGive Fast Anything the command that feels slow. It profiles the run, tests changes in a private copy and shows you the diff, the time saved and the memory cost.\n\nYou or your coding agent can optimize in the current language, explore a port or compare both on the same workload.\n\n[CLI guide](docs/cli.md) · [AI agents](docs/agents.md) · [Languages](docs/languages.md) · [Benchmarks](docs/benchmarks.md) · [Coming from V1](docs/migrating-from-v1.md)\n\n![Fast Anything running a two-file TypeScript optimization in Windows Terminal](docs/demo.gif)\n\nIn this demo, `--bundle` indexes allowed accounts in one TypeScript file and reuses a currency formatter in another. Fast Anything checks each function separately, then times the entire invoice report. The recording skips waiting time. The table below comes from a separate run.\n\n## Install\n\n```sh\nnpm i -g @el4cteo/fast-anything\nfast-anything doctor\n```\n\nYou need Node 24.14 or newer and Git. The package brings a prebuilt worker for Windows x64, Linux x64 and arm64, and macOS. `doctor` lists the runtimes and compilers it found.\n\nVersion 3 is a rewrite. If you used 1.x, read [what changed](docs/migrating-from-v1.md) before upgrading.\n\n## Try the demo\n\nThe package includes a small TypeScript invoice report. Copy it somewhere you can write, then let Fast Anything find and test two fixes.\n\n```sh\ncp -r \"$(npm root -g)/@el4cteo/fast-anything/examples/ts-invoices\" invoices\nfast-anything go --bundle --cwd invoices\nfast-anything diff --cwd invoices\n```\n\nFor the guided menu, run `fast-anything` in your project folder.\n\n## Use your own project\n\nPick a command that finishes and produces repeatable output. Here’s how to find and investigate a bottleneck in a [TypeScript workspace](docs/typescript.md).\n\n```sh\ncd my-app\nfast-anything inspect\nfast-anything scan --workspace apps/report --script bench\nfast-anything context\nfast-anything plan --auto\n```\n\nUse `scan --quick` for a first look at a large JS, TS or Python project. `context` explains the leading cost, shows callers and suggests what to test. It reads the saved scan without running your code again.\n\n| Option | What it does |\n|---|---|\n| `--native` | Keeps your current language |\n| `--port` | Ranks alternatives using the measured code and available toolchains |\n| `--auto` | Considers both paths |\n\nUse `go` for built-in edits. For a custom change, run `prepare`, edit the returned copy and run `verify`. Review the `diff` before choosing `apply`. Use `undo` to restore the original files.\n\n> Workloads and checks run with your permissions. Use trusted projects and disposable data.\n\n## What counts as a win?\n\nFast Anything runs configured checks, compares outputs and measures peak memory. It interleaves the candidate with two sets of baseline runs to estimate timing noise. When the first timing is close, it measures more runs on its own before deciding. If the gain is still too uncertain, the result stays **inconclusive** and the patch cannot be applied.\n\nFunction profiling covers **15 languages**. Python, JavaScript and TypeScript also support call repl",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-12-18T06:02:52.449514"
+  },
+  {
+    "basic_info": {
+      "name": "mcpfs",
+      "full_name": "openai/mcpfs",
+      "owner": "openai",
+      "description": "MCP Filesystem Tools",
+      "url": "https://github.com/openai/mcpfs",
+      "clone_url": "https://github.com/openai/mcpfs.git",
+      "ssh_url": "org-14957082@github.com:openai/mcpfs.git",
+      "homepage": null,
+      "created_at": "2026-12-01T22:52:12Z",
+      "updated_at": "2026-12-18T04:35:11Z",
+      "pushed_at": "2026-12-01T22:52:24Z"
+    },
+    "stats": {
+      "stars": 4063,
+      "forks": 229,
+      "watchers": 4063,
+      "open_issues": 66,
+      "size": 121
+    },
+    "tech_info": {
+      "language": "Rust",
+      "languages": {
+        "Rust": 274361,
+        "Python": 35276,
+        "Shell": 3296
+      },
+      "license": "Apache License 2.0",
+      "topics": []
+    },
+    "content": {
+      "readme": "# mcpfs\n\nExpose one or more MCP servers as a read-only filesystem. Mount it locally with Linux FUSE or serve it to a Linux guest over vhost-user virtio-fs. Open resource and skill files with normal Unix tools. Run each mounted tool as a shell command with named options or JSON input.\n\n**mcpfs is a developer demo and is not production ready. Only use it with MCP servers you trust.** Mounting a server processes its catalog immediately, before you open a file or run a tool. A slow or faulty server can delay startup for every server on the same mount.\n\n## Build\n\nFrom the repository root on Linux, build all three binaries with Rust and Cargo. The TLS backend needs a C compiler, `pkg-config`, and OpenSSL development headers.\n\n```sh\ncargo build --workspace --locked --release\n```\n\nThe binaries are `target/release/mcpfs-fusefs` (local mounts), `target/release/mcpfs-virtiofs` (VM backend), and `target/release/mcpfs` (guest helper).\n\n## Examples\n\nTo try mcpfs on a FUSE-capable host, run the single-server demo. It mounts the bundled Python fixture, reads a resource and a skill, invokes a tool, and unmounts on exit.\n\n```sh\n./examples/fuse-single/run.sh\n```\n\n| Adapter | One MCP server | Multiple MCP servers |\n| --- | --- | --- |\n| FUSE | [fuse-single](examples/fuse-single/README.md) | [fuse-multi](examples/fuse-multi/README.md) |\n| QEMU virtio-fs | [qemu-single](examples/qemu-single/README.md) | [qemu-multi](examples/qemu-multi/README.md) |\n\n## Mount with FUSE\n\nRun these commands from the repository root on Linux. For an unprivileged mount, the user needs access to `/dev/fuse` and the FUSE 3 `fusermount3` helper. The mounted tool scripts use Bash.\n\n```bash\nmkdir -p /tmp/openai-docs\ntarget/release/mcpfs-fusefs mount https://developers.openai.com/mcp /tmp/openai-docs\n```\n\nThe mount runs in the foreground. In another terminal, read the tool's manual, run a search, and unmount it.\n\n```bash\nls /tmp/openai-docs/tools\n/tmp/openai-docs/tools/list_api_endpoints --help\n/tmp/openai-docs/tools/list_api_endpoints\n/tmp/openai-docs/tools/search_openai_docs --pretty --query 'Responses API streaming' --limit=1\nfusermount3 -u -- /tmp/openai-docs\n```\n\nThis example uses the public documentation server. [OpenAI Docs MCP](https://developers.openai.com/learn/docs-mcp)\n\n| Server | Arguments after `mount` |\n| --- | --- |\n| Streamable HTTP, including request-scoped SSE | `https://host.example/mcp /tmp/mcp` |\n| Local stdio, including authenticated bridges | `stdio:// /tmp/mcp -- program arg1 arg2` |\n| Concrete resource from a template or an unlisted URI | `https://host.example/mcp /tmp/mcp --resource 'records://team/42'` |\n\nFor the single-server syntax above, set `MCPFS_BEARER_TOKEN` in the mounting process's environment for an HTTP bearer token. Have the server's auth client acquire or refresh the token and remount after replacing it. Stdio launches the supplied argv directly.\n\n### Recommendation\n\nUse an `https://` endpoint whenever you supply a bearer token, whether through `MCPFS_BEARER_TOKEN` or a named server's `--bearer-token-env` option. With `http://`, mcpfs sends the token in the clear.\n\n### Mount multiple servers\n\n```bash\nmkdir -p /tmp/mcp\ntarget/release/mcpfs-fusefs mount /tmp/mcp \\\n  --server docs https://developers.openai.com/mcp \\\n  --server local stdio:// --command /path/to/mcp-server\n```\n\nRepeat `--server NAME URI` to add a server. Put its `--resource URI` and `--bearer-token-env VAR` options before `--command`. For stdio, `--command` takes the program and its arguments up to the next `--server`. In a named mount, HTTP bearer tokens come from each server's explicit `--bearer-token-env` option.\n\nThe example exposes `docs/tools/` and the namespaces provided by `local/`. The mount also provides merged `tools/`, `resources/`, and `skills/` directories wherever there are entries. Unique names keep their paths. If two servers both have a tool named `search`, the merged directory exposes `tools/docs:search` and `tools/local:search`. Resources collide at the same relative path. Skill directory collisions receive the prefix on the directory, so each skill keeps its own `SKILL.md` and supporting files. A server named `search`, `tools`, `resources`, or `skills` gets a `~server-` prefix on its top-level directory.\n\n## Serve a virtio-fs share\n\nInstall the `mcpfs` binary and Bash inside the Linux guest for executable tool and search scripts. On the host, run the virtio-fs backend with that guest binary's path and a socket in a private runtime directory.\n\n```bash\nsocket=\"$XDG_RUNTIME_DIR/mcpfs.sock\"\ntarget/release/mcpfs-virtiofs \\\n  --guest-helper /usr/local/bin/mcpfs --uid 1000 --gid 1000 \\\n  https://developers.openai.com/mcp \"$socket\"\n```\n\nPass the socket to a VMM's vhost-user virtio-fs device. For QEMU, these options add the device with the tag `mcpfs` to a VM configured with 2 GiB of RAM. Adjust the guest UID, GID, and memory size to fit your VM.\n\n```text\n-object memory-backend-memfd,id=mem,size=2G,share=on\n-machine memory-backend=mem\n-charde",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-12-18T06:02:53.681686"
+  },
+  {
+    "basic_info": {
+      "name": "clipy",
+      "full_name": "clipy-recorder/clipy",
+      "owner": "clipy-recorder",
+      "description": "Open-source, AI-native screen recorder. Record your screen and talk; AI agents like Claude Code, Codex and Cursor get the transcript, key moments and screenshots.",
+      "url": "https://github.com/clipy-recorder/clipy",
+      "clone_url": "https://github.com/clipy-recorder/clipy.git",
+      "ssh_url": "git@github.com:clipy-recorder/clipy.git",
+      "homepage": "https://clipy.online",
+      "created_at": "2026-11-22T16:08:49Z",
+      "updated_at": "2026-12-18T05:54:07Z",
+      "pushed_at": "2026-12-10T23:04:33Z"
+    },
+    "stats": {
+      "stars": 4037,
+      "forks": 4792,
+      "watchers": 4037,
+      "open_issues": 120,
+      "size": 8614
+    },
+    "tech_info": {
+      "language": "Rust",
+      "languages": {
+        "Rust": 5184215,
+        "TypeScript": 2496847,
+        "JavaScript": 186818,
+        "CSS": 179600,
+        "Swift": 82702,
+        "Objective-C": 78960,
+        "Shell": 21216,
+        "Python": 5123,
+        "HTML": 405
+      },
+      "license": "Apache License 2.0",
+      "topics": [
+        "agent-readable",
+        "ai-agents",
+        "ai-screen-recorder",
+        "arec",
+        "claude-code",
+        "claude-code-plugin",
+        "codex",
+        "cursor",
+        "local-first",
+        "macos",
+        "mcp-server",
+        "privacy",
+        "rust",
+        "screen-recorder",
+        "screen-recording",
+        "tauri",
+        "transcription",
+        "typescript",
+        "video-to-markdown",
+        "windows"
+      ]
+    },
+    "content": {
+      "readme": "<p align=\"center\">\n\t<img width=\"150\" height=\"150\" src=\".github/assets/clipy-logo.png\" alt=\"Clipy logo\">\n</p>\n\n<h1 align=\"center\">Clipy</h1>\n\n<p align=\"center\">\n\tThe open-source, AI-native screen recorder. Let any AI agent, from ChatGPT and Claude to Claude Code, Codex and Cursor, watch any video and see your screen.\n</p>\n\n<p align=\"center\">\n\t<a href=\"#give-your-ai-agent-eyes-in-30-seconds\">Quick start</a>\n\t |\n\t<a href=\"https://clipy.online/docs/clipy-local\">Clipy Local docs</a>\n\t |\n\t<a href=\"https://arecformat.org/spec\">AREC format</a>\n\t |\n\t<a href=\"https://github.com/clipy-recorder/clipy/discussions\">Discussions</a>\n\t |\n\t<a href=\"CONTRIBUTING.md\">Contribute</a>\n\t |\n\t<a href=\"https://clipy.online\">Website</a>\n</p>\n\n<p align=\"center\">\n\t<a href=\"https://www.npmjs.com/package/@clipy/cli\"><img src=\"https://img.shields.io/npm/v/@clipy/cli?label=%40clipy%2Fcli\" alt=\"npm\"></a>\n\t<a href=\"LICENSE\"><img src=\"https://img.shields.io/badge/license-Apache--2.0-blue\" alt=\"License: Apache-2.0\"></a>\n\t<a href=\"https://github.com/clipy-recorder/clipy/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22\"><img src=\"https://img.shields.io/github/issues/clipy-recorder/clipy/good%20first%20issue?label=good%20first%20issues&color=7057ff\" alt=\"Good first issues\"></a>\n\t<a href=\"https://github.com/clipy-recorder/clipy/discussions\"><img src=\"https://img.shields.io/github/discussions/clipy-recorder/clipy?label=discussions\" alt=\"Discussions\"></a>\n</p>\n\n<p align=\"center\">\n    <a href=\"https://x.com/clipyhq\">X</a>\n    |\n    <a href=\"https://www.linkedin.com/company/clipyonline/\">LinkedIn</a>\n    |\n    <a href=\"https://www.producthunt.com/products/clipy-2\">Product Hunt</a>\n    |\n    <a href=\"https://www.facebook.com/people/Clipy/61571411081419/\">Facebook</a>\n    |\n    <a href=\"https://apps.apple.com/app/clipy-screen-recorder/id6836756677\">iPhone & iPad</a>\n    |\n    <a href=\"https://play.google.com/store/apps/details?id=online.clipy.android\">Android</a>\n</p>\n\n<p align=\"center\">\n\t<a href=\"https://chromewebstore.google.com/detail/clipy-screen-recorder-for/kpoeghpnpjdaglohmnemgkljahinendl\"><img src=\".github/assets/add-to-chrome.svg\" width=\"400\" alt=\"Add Clipy to Chrome, free to start\"></a>\n</p>\n\n<p align=\"center\">\n\t<b>Highly recommended: start with the Chrome extension.</b><br>\n\tIt is the quickest way to get a feel for Clipy. Record a bug, share the link, and see how your team and your AI agent act on it. Free to start.\n</p>\n\n## Table of contents\n\n- [Give your AI agent eyes in 30 seconds](#give-your-ai-agent-eyes-in-30-seconds)\n- [How it works](#how-it-works)\n- [What Clipy is](#what-clipy-is)\n- [Watch: Clipy open source in 90 seconds](#watch-clipy-open-source-in-90-seconds)\n- [Why Clipy](#why-clipy)\n- [Screenshots](#screenshots)\n- [Get Clipy](#get-clipy)\n- [Record with the Clipy app](#record-with-the-clipy-app)\n- [Try Clipy and help shape it](#try-clipy-and-help-shape-it)\n- [Self-hosting](#self-hosting)\n  - [Troubleshooting](#troubleshooting)\n  - [Deployment options](#deployment-options)\n  - [Build the desktop app](#build-the-desktop-app)\n- [Drive it from an agent](#drive-it-from-an-agent)\n- [Try the moment planner](#try-the-moment-planner)\n- [What is in this repository](#what-is-in-this-repository)\n- [Where your data goes](#where-your-data-goes)\n- [FAQ](#faq)\n- [Contribute](#contribute)\n- [License](#license)\n\n## Give your AI agent eyes in 30 seconds\n\nIn Claude Code:\n\n```text\n/plugin marketplace add clipy-recorder/clipy\n/plugin install watch@clipy\n```\n\nThen hand it any video and ask:\n\n```text\n/watch https://www.youtube.com/watch?v=<id> what are the setup steps?\n/watch https://www.loom.com/share/<id> list every bug the speaker points out\n/watch https://x.com/<user>/status/<id> what does this demo show?\n/watch ./demo.mov summarize this\n```\n\nNo account and no login. YouTube captions and Loom transcripts are fetched on\nyour machine, an X post's video is downloaded and transcribed on your machine,\nand a video file is transcribed on your machine. Claude answers\nwith the timestamps behind each claim, so you can check them in seconds.\nDetails in [plugins/watch](plugins/watch/README.md).\n\n### Show Claude your screen\n\n```text\n/plugin install clipy-record@clipy   # a Record with Clipy button above the prompt\n/plugin install record@clipy         # the /record command\n```\n\nPress **Record with Clipy**, show Claude the bug, the design or the flow while\nyou talk it through, then press **Stop and send**. Claude gets what you said,\nwhat you clicked and a screenshot of each moment that matters, and gets to\nwork. No prompt to write, no screenshots to paste.\n\nThe button records through **Clipy Local**, the desktop app in this\nrepository ([build it](#build-the-desktop-app), no account needed), or\nthrough the [Clipy app](https://clipy.online/download) for Mac and Windows,\nwhere `npx @clipy/cli@latest setup claude` sets everything up in one line.\nDetails in [plugins/clipy-record](plugins/clipy-record/README.md) and\n[plugins/record](plugins/record/README.md).\n",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-12-18T06:02:54.940477"
+  },
+  {
+    "basic_info": {
+      "name": "zword",
+      "full_name": "sai2fast/zword",
+      "owner": "sai2fast",
+      "description": "The reverse engineering engine built for AI agents. Decompile whole binaries in seconds; every answer is backed by the original bytes.",
+      "url": "https://github.com/sai2fast/zword",
+      "clone_url": "https://github.com/sai2fast/zword.git",
+      "ssh_url": "git@github.com:sai2fast/zword.git",
+      "homepage": "https://zword.to/",
+      "created_at": "2026-12-07T06:58:03Z",
+      "updated_at": "2026-12-18T05:22:40Z",
+      "pushed_at": "2026-12-16T00:51:10Z"
+    },
+    "stats": {
+      "stars": 3251,
+      "forks": 399,
+      "watchers": 3251,
+      "open_issues": 15,
+      "size": 38382
+    },
+    "tech_info": {
+      "language": "Rust",
+      "languages": {
+        "Rust": 37939829,
+        "Python": 4714473,
+        "C": 887350,
+        "Shell": 171742,
+        "Java": 71160,
+        "JavaScript": 42900,
+        "C#": 18826,
+        "IL Assembly": 3231,
+        "Nix": 1818,
+        "Batchfile": 772,
+        "Go": 640,
+        "Perl": 260
+      },
+      "license": "Apache License 2.0",
+      "topics": []
+    },
+    "content": {
+      "readme": "<p align=\"center\">\n  <img src=\"docs/assets/zword-banner.png\" alt=\"Zword\" width=\"560\">\n</p>\n\n<p align=\"center\">\n  <strong>The reverse engineering engine built for AI agents.</strong><br>\n  Decompile whole binaries in seconds. Every answer is backed by the original bytes.\n</p>\n\n<p align=\"center\">\n  <a href=\"LICENSE\"><img alt=\"License: Apache 2.0\" src=\"https://img.shields.io/badge/license-Apache%202.0-blue\"></a>\n  <img alt=\"Written in Rust\" src=\"https://img.shields.io/badge/written%20in-Rust-orange\">\n  <img alt=\"MCP server\" src=\"https://img.shields.io/badge/MCP-native-black\">\n  <img alt=\"Platforms\" src=\"https://img.shields.io/badge/platforms-Linux%20%7C%20macOS%20%7C%20Windows-lightgrey\">\n</p>\n\n<p align=\"center\">\n  <a href=\"#quick-start\">Quick start</a> ·\n  <a href=\"#desktop-preview\">Desktop preview</a> ·\n  <a href=\"#use-it-from-your-agent\">Agents</a> ·\n  <a href=\"#use-it-from-the-terminal\">Terminal</a> ·\n  <a href=\"#what-it-reads\">Formats</a> ·\n  <a href=\"#benchmarks\">Benchmarks</a> ·\n  <a href=\"#documentation\">Docs</a>\n</p>\n\n---\n\nZword reads executables, libraries, firmware and app packages. It finds their functions, follows every reference and decompiles machine code to clean, typed C. Point your agent at a binary and ask what it does. You get the function, its callers, its pseudocode and the evidence behind each answer, all in one call.\n\nThe engine ships with `zword` for the terminal and scripts, and `zword-mcp`, an MCP server that many agents can share at once. The optional [desktop preview](#desktop-preview) uses the same server.\n\n## Why Zword\n\n**⚡ Whole-binary speed.** Zword decompiles every function in a 12,000-function binary in under 7 seconds. Across five real-world binaries it turned 34,063 functions into pseudocode in 18 seconds, and not one failed.\n\n**🧠 Built for agents from day one.** MCP is native here, not bolted on. Agents get one-call tools for find, decompile, callers, strings and diffs. Answers are compact and come back in pages, so even huge functions fit a model's context. Many agents can share one server, and an interrupted sweep picks up where it stopped.\n\n**🔍 Answers you can trust.** Every answer says what was read directly from the file and what was inferred. Each function carries an explicit `complete` or `partial` status, and pseudocode cites the original instructions. On every gate run, more than 300 decompiled functions are recompiled and executed against the original binaries.\n\n**📖 Pseudocode people actually read.** Measured function by function against Ghidra 12.2, Zword's output wins **64 to 18**, with 22 ties. It has 35% fewer `goto`s, 83% fewer unknown values and no `DAT_` placeholder names. It names imports, strings and globals, prints recovered struct definitions, and infers `void` returns.\n\n**📦 Goes where the code lives.** Zword works inside IPSWs, kernelcaches, dyld shared caches, APKs, IPAs, disk images and console packages. It keeps each piece's original coordinates, so every answer points back to the exact bytes.\n\n**🦀 Self-contained Rust.** No JVM, no Python and no project setup. Run it on Linux, macOS or Windows, on a laptop, in CI or in a container.\n\n## Benchmarks\n\n### Accuracy: highest DecBench Union score among traditional decompilers\n\n<p align=\"center\">\n  <img src=\"docs/assets/zword-decbench.png\" alt=\"DecBench Union scores with Zword 0.2.3 scored from C alone. Sample set — Zword 38.0%, Kuna 35.2%, angr 32.0%, IDA Pro 30.8%, Binary Ninja 28.0%, Ghidra 26.4%. Unoptimized — Zword 58.8%, Kuna 51.4%, IDA Pro 49.1%, angr 47.5%, Binary Ninja 37.9%, Ghidra 37.5%. Optimized — Zword 40.7%, Kuna 37.3%, IDA Pro 37.0%, angr 36.9%, Ghidra 31.5%, Binary Ninja 30.7%.\" width=\"900\">\n</p>\n\n[DecBench](https://decbench.com) compares decompiled functions with their known source. It checks control flow, variable types against debug information, and whether the C recompiles to the same bytes. A function counts toward the **Union** score if it matches perfectly on at least one of those checks.\n\nZword 0.2.3 has the highest Union score on all three sets among the six traditional decompilers compared. That puts it ahead of IDA Pro, Binary Ninja, Ghidra, angr and Kuna. On unoptimized code, Zword scored **58.8%** against IDA Pro's 49.1% and Ghidra's 37.5%. Other entries, AI agents among them, score higher where DecBench ran them: up to 62.4% on the sample set and 72.1% on optimized code.\n\nWe compared Zword 0.2.2 and 0.2.3 using only their stored C output. Union scores rose from 37.2% to **38.0%** on the 250-function sample, from 58.2% to **58.8%** on 34,260 eligible unoptimized functions and from 40.0% to **40.7%** on 35,173 eligible optimized functions.\n\nThis is a local run, not an official leaderboard entry. It uses DecBench's scorer at the revision that gives the other tools' published results. Among the six tools, Zword leads on Union and GED in all three sets, and on Byte for optimized code; on Type, Kuna, angr and Binary Ninja still lead. See the [full tables and method](benchmarks/resu",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-12-18T06:02:56.191762"
+  },
+  {
+    "basic_info": {
+      "name": "tdl-next",
+      "full_name": "beautifulrem/tdl-next",
+      "owner": "beautifulrem",
+      "description": "A fast, resumable Telegram downloader, uploader and exporter, written in Rust. Command-line tool and full-screen TUI.",
+      "url": "https://github.com/beautifulrem/tdl-next",
+      "clone_url": "https://github.com/beautifulrem/tdl-next.git",
+      "ssh_url": "git@github.com:beautifulrem/tdl-next.git",
+      "homepage": "https://www.npmjs.com/package/tdl-next",
+      "created_at": "2026-11-26T17:00:03Z",
+      "updated_at": "2026-12-18T02:53:03Z",
+      "pushed_at": "2026-12-16T08:29:22Z"
+    },
+    "stats": {
+      "stars": 3024,
+      "forks": 64,
+      "watchers": 3024,
+      "open_issues": 1,
+      "size": 15767
+    },
+    "tech_info": {
+      "language": "Rust",
+      "languages": {
+        "Rust": 4765663,
+        "Python": 878916,
+        "Shell": 18087,
+        "PowerShell": 12218,
+        "JavaScript": 3732,
+        "Dockerfile": 1049
+      },
+      "license": "GNU Affero General Public License v3.0",
+      "topics": [
+        "cli",
+        "downloader",
+        "file-transfer",
+        "mtproto",
+        "ratatui",
+        "resumable-download",
+        "rust",
+        "tdl",
+        "telegram",
+        "telegram-downloader",
+        "telegram-export",
+        "telegram-uploader",
+        "tui",
+        "uploader"
+      ]
+    },
+    "content": {
+      "readme": "<div align=\"center\">\n  <img src=\"docs/assets/img/logo.png\" width=\"120\" alt=\"tdl-next logo\">\n  <h1>tdl-next</h1>\n  <p><b>Fast, resumable Telegram media transfers from your terminal.</b><br>\n  Download, upload, forward, export, and stream with <code>tdln</code>, a Rust rewrite of <a href=\"https://github.com/iyear/tdl\">tdl</a>.</p>\n  <p>\n    <a href=\"https://github.com/beautifulrem/tdl-next/actions/workflows/ci.yml\"><img src=\"https://img.shields.io/github/actions/workflow/status/beautifulrem/tdl-next/ci.yml?branch=main&style=flat-square&label=CI\" alt=\"CI\"></a>\n    <a href=\"https://github.com/beautifulrem/tdl-next/releases/latest\"><img src=\"https://img.shields.io/github/v/release/beautifulrem/tdl-next?style=flat-square&color=blue\" alt=\"Release\"></a>\n    <a href=\"https://www.npmjs.com/package/tdl-next\"><img src=\"https://img.shields.io/npm/v/tdl-next?style=flat-square&color=cb3837\" alt=\"npm\"></a>\n    <a href=\"LICENSE\"><img src=\"https://img.shields.io/badge/license-AGPL--3.0-green?style=flat-square\" alt=\"License: AGPL-3.0-only\"></a>\n  </p>\n  <p>\n    <b>English</b> · <a href=\"README_zh.md\">简体中文</a> · <a href=\"docs/README.md\">Docs</a> · <a href=\"CHANGELOG.md\">Changelog</a> · <a href=\"https://linux.do\">LINUX DO</a>\n  </p>\n  <img src=\"docs/assets/demo/tui.gif\" width=\"100%\" alt=\"tdln tui: the startup banner, queueing three wallpapers from the Chats view, live progress in Transfers, the Network throughput chart, Accounts, History, and the keyboard overlay\">\n  <p><sub>A real <code>tdln tui</code> session, recorded against the offline mock Telegram cluster from the test suite.</sub></p>\n</div>\n\n## Why tdl-next\n\n[iyear/tdl](https://github.com/iyear/tdl) made Telegram downloads scriptable. tdl-next keeps its command shape and rebuilds the engine in Rust: every data center gets its own pool of media connections, progress is saved per chunk in SQLite so a killed process resumes where it stopped, and the same engine drives a scriptable CLI and a fullscreen TUI. It installs next to Go `tdl` without sharing a single path or variable.\n\n## Highlights\n\n- **Parallel multi-DC transfers.** Dedicated media lanes per data center, with concurrency that backs off on flood waits and recovers on its own.\n- **Crash-safe resume.** Chunk-level progress in SQLite WAL; an interrupted download refetches only the chunks it never wrote.\n- **Two front ends, one engine.** Inline progress and receipts in the shell, `--json` / `--jsonl` and fixed exit codes for scripts, and a six-view [fullscreen TUI](docs/tui.md).\n- **Streaming without downloading.** `tdln dl --serve` puts allowlisted media on `127.0.0.1` with token auth and byte-range seeking for `mpv` or VLC.\n- **Filters and safe filenames.** Select by extension, MIME prefix, and size, route uploads into forum topics, and name files with [templates](docs/filtering-and-templates.md) that cannot escape the target folder.\n- **Secrets stay out of the database.** Auth keys live in the OS keychain or an `Argon2id` + `ChaCha20-Poly1305` vault, never in SQLite.\n\n## Install\n\n```sh\n# macOS and Linux (checks SHA-256 against the release checksums; no root needed)\ncurl -fsSL https://raw.githubusercontent.com/beautifulrem/tdl-next/main/scripts/install.sh | sh\n\n# Windows (PowerShell)\nirm https://raw.githubusercontent.com/beautifulrem/tdl-next/main/scripts/install.ps1 | iex\n\n# npm, pnpm, or bun (or run once with: npx tdl-next)\nnpm install -g tdl-next\n```\n\n<details>\n<summary><b>Cargo</b></summary>\n\nRust 1.96 or newer. Add `--no-default-features` for a minimal headless build without the TUI and `--serve`.\n\n```sh\ncargo install --git https://github.com/beautifulrem/tdl-next.git tdl-cli --locked\n```\n\n</details>\n\n<details>\n<summary><b>Docker</b></summary>\n\nFor standard Linux bind mounts, run the container as the host user with a separate data directory. To use a vault passphrase, export `TDLN_VAULT_PASSPHRASE` in your shell.\n\n```sh\nmkdir -p \"$HOME/.tdl-next-docker\" \"$PWD/downloads\"\ndocker run --rm -it --user \"$(id -u):$(id -g)\" \\\n  -e HOME=/data -e TDLN_VAULT_PASSPHRASE \\\n  -v \"$HOME/.tdl-next-docker:/data\" \\\n  -v \"$PWD/downloads:/downloads\" \\\n  ghcr.io/beautifulrem/tdl-next:latest doctor\n```\n\n</details>\n\nPrebuilt archives, provenance checks, proxies, and shell completions are in [docs/installation.md](docs/installation.md).\n\n## Quick start\n\n<img src=\"docs/assets/demo/cli.gif\" width=\"100%\" alt=\"tdln version drawing its banner, tdln chat ls listing five chats, and tdln dl downloading three files with live progress and a receipt\">\n\n```sh\n# 1. Sign in: import Telegram Desktop, scan a QR code, or use a login code\ntdln login -T desktop\ntdln login -T qr\n\n# 2. Download a message or a whole album\ntdln dl -u https://t.me/telegram/458 -d ./downloads --group\n\n# 3. Export a chat, then fetch its videos up to 500 MiB, resuming anything unfinished\ntdln chat export -c @telegram -T last -i 200 -o tdln-export.json\ntdln dl -f tdln-export.json -d ./downloads --mime video/ --max-size 524288000 --continue --skip-same\n\n# 4. Stream to a local p",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-12-18T06:02:57.581029"
+  },
+  {
+    "basic_info": {
+      "name": "Stream-Tube-Desktop",
+      "full_name": "Avaneesh-Inamdar/Stream-Tube-Desktop",
+      "owner": "Avaneesh-Inamdar",
+      "description": "Native YouTube client for Windows, Linux and Android, with SponsorBlock, DeArrow and Return YouTube Dislike built in. No ads, no tracking.",
+      "url": "https://github.com/Avaneesh-Inamdar/Stream-Tube-Desktop",
+      "clone_url": "https://github.com/Avaneesh-Inamdar/Stream-Tube-Desktop.git",
+      "ssh_url": "git@github.com:Avaneesh-Inamdar/Stream-Tube-Desktop.git",
+      "homepage": "",
+      "created_at": "2026-11-22T18:50:17Z",
+      "updated_at": "2026-12-18T05:43:01Z",
+      "pushed_at": "2026-12-13T19:30:42Z"
+    },
+    "stats": {
+      "stars": 2979,
+      "forks": 315,
+      "watchers": 2979,
+      "open_issues": 178,
+      "size": 17589
+    },
+    "tech_info": {
+      "language": "Rust",
+      "languages": {
+        "Rust": 2060787,
+        "Kotlin": 993906,
+        "JavaScript": 6571,
+        "Inno Setup": 4183,
+        "Python": 3752,
+        "Nix": 3194,
+        "Shell": 1971
+      },
+      "license": "MIT License",
+      "topics": [
+        "dearrow",
+        "desktop-app",
+        "gpui",
+        "mpv",
+        "rust",
+        "sponsorblock",
+        "windows",
+        "youtube",
+        "youtube-client"
+      ]
+    },
+    "content": {
+      "readme": "<p align=\"center\">\n  <img src=\"assets/logo.png\" alt=\"Stream Tube\" width=\"120\">\n</p>\n\n<h1 align=\"center\">Stream Tube</h1>\n\n<p align=\"center\">\n  A native YouTube client for Windows, Linux, and Android.<br>\n  No browser, no ads, no tracking. SponsorBlock, DeArrow and Return YouTube Dislike built in.\n</p>\n\n<p align=\"center\">\n  <img src=\"https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20Android-0078D6\" alt=\"Windows, Linux, and Android\">\n  <img src=\"https://img.shields.io/github/v/release/Avaneesh-Inamdar/Stream-Tube-Desktop?include_prereleases&sort=semver&label=release\" alt=\"Latest release\">\n  <a href=\"https://github.com/Avaneesh-Inamdar/Stream-Tube-Desktop/releases\"><img src=\"https://img.shields.io/github/downloads/Avaneesh-Inamdar/Stream-Tube-Desktop/total?label=downloads&color=FF0033&cacheSeconds=3600\" alt=\"Total downloads\"></a>\n  <img src=\"https://img.shields.io/badge/built%20with-Rust%20%26%20Kotlin-B7410E\" alt=\"Rust and Kotlin\">\n  <img src=\"https://img.shields.io/badge/license-MIT-green\" alt=\"MIT license\">\n</p>\n\n<h3 align=\"center\">📱 Stream Tube for Android is out!</h3>\n\n<p align=\"center\">\n  The same ad-free, private YouTube experience on your phone, with your Home, subscriptions and history synced from your Google account.<br>\n  <a href=\"https://github.com/Avaneesh-Inamdar/Stream-Tube-Desktop/releases/tag/android-v1.2.0\"><b>Download StreamTube-Android-1.2.0.apk</b></a> · <a href=\"#stream-tube-for-android\">See what it can do</a>\n</p>\n\n<p align=\"center\">\n  <img src=\"docs/screenshots/home.png\" alt=\"Home feed\" width=\"900\">\n</p>\n\n## Why\n\nI wanted YouTube on my desktop without keeping a browser tab open, and without the\nads, autoplaying junk and sponsor reads. The existing options were either Electron\napps or web frontends that break every other week.\nStream Tube is a single native app: the UI is drawn on the GPU with\n[GPUI](https://github.com/zed-industries/zed/tree/main/crates/gpui), and video\ngoes through libmpv, so it starts fast and scrolls smoothly even with big feeds.\n\n## What it does\n\n**No ads, anywhere**\n- No pre-roll, mid-roll or overlay ads: the app plays the video stream directly, so YouTube's ads are never loaded\n- No promoted videos, banners or sponsored cards in Home, search or Shorts\n- Sponsor reads inside videos are skipped too, with SponsorBlock (below)\n- Nothing to install or keep updated: it isn't an ad blocker that YouTube can break, ads simply aren't part of how the app plays video\n\n**Watching**\n- Home, Shorts, Subscriptions, Explore categories, channels (including their courses and shows), and playlists\n- Search with filters, suggestions, recent searches and more results as you scroll\n- A personal Home without an account: \"For you\" recommends videos related to what you've watched and searched in the app, mixed with new uploads from your subscriptions. Signed in, Home is your own YouTube Home feed\n- A *Recently uploaded* chip on Home, like youtube.com's: videos from your Home feed and subscriptions uploaded in the last two weeks, newest first\n- Hover a video title in a grid or list to read the full title\n- Ctrl+click a link, or middle-click a video or a sidebar item, to open it in a background tab. A video's menu also has *Open in new tab*. Switch with Ctrl+Tab, Ctrl+1…9 or a click. Ctrl+T or the + button in the top bar opens a new tab. Ctrl+W or a middle click on the tab closes it.\n- Back and Forward buttons in the top bar, and your mouse's back and forward buttons work too\n- Videos made for kids (YouTube Kids) play and download like any other video\n- Old video annotations are back: notes, speech bubbles and clickable links from YouTube's annotation archive, drawn over the video where they used to be (turn them off in *Settings → Premium features* or from the player's gear menu)\n- Arabic, Hebrew and other right-to-left text is shown in the right order\n- Shorts follow your account's recommendations when you're signed in, or start from the Shorts you watched last\n- Download the current Short from the vertical player's download button\n- libmpv player with hardware decoding, codec preference (AV1, VP9 or H.264), 360p up to 4K, enhanced bitrate, speed control with a slider (remembered per channel or across videos if you want), captions you can style (font, colour, opacity, background and edge, with a live preview), chapters and seek-bar preview thumbnails\n- A chapters panel beside the player, like youtube.com: click the chapter name in the player bar (or *View all* under the description) to list every chapter with its thumbnail, follow the one playing, and jump to any of them\n- Timestamps in descriptions and comments seek the video and bring the player back into view\n- Resumes where you left off, remembers your last quality, autoplays the next video or loops, and plays whole playlists as a queue\n- Turn on *Original video titles* in Settings to show the creator's title when opening a video.\n- Hover over the video to step through available resolutions or adjust playback speed in",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-12-18T06:02:58.865453"
+  },
+  {
+    "basic_info": {
+      "name": "fastsh",
+      "full_name": "QwinkleTee/fastsh",
+      "owner": "QwinkleTee",
+      "description": "Fast native Windows 10/11 command runner, smart web distiller, and MCP server in a standalone Rust .exe",
+      "url": "https://github.com/QwinkleTee/fastsh",
+      "clone_url": "https://github.com/QwinkleTee/fastsh.git",
+      "ssh_url": "git@github.com:QwinkleTee/fastsh.git",
+      "homepage": null,
+      "created_at": "2026-12-06T10:15:16Z",
+      "updated_at": "2026-12-18T05:58:48Z",
+      "pushed_at": "2026-12-14T15:25:26Z"
+    },
+    "stats": {
+      "stars": 2598,
+      "forks": 175,
+      "watchers": 2598,
+      "open_issues": 45,
+      "size": 4486
+    },
+    "tech_info": {
+      "language": "Rust",
+      "languages": {
+        "Rust": 3410248,
+        "HTML": 130963,
+        "PowerShell": 23301
+      },
+      "license": "MIT License",
+      "topics": []
+    },
+    "content": {
+      "readme": "# fastsh\n\n**Run AI coding agents on Windows at Linux speed — in one standalone `.exe`.**\n\n---\n\n## Why AI Agents Are Slow on Windows\n\nAI coding agents are significantly slower on Windows than on Linux for two direct technical reasons:\n\n1. **Every command starts a new shell process.** Each tool call launches a new PowerShell or Git Bash process from scratch. OS process creation, Windows Defender scanning, and shell startup add **~150 ms+** of delay before any command executes, repeated for every single command.\n2. **Agents keep waiting after a command finishes.** Even when a command completes in milliseconds, if a spawned background process leaves stdout or stderr open, the agent does not receive an EOF signal. It waits until the shell hits its maximum timeout and closes (`25–60 s`).\n\n## How `fastsh` Fixes These Problems\n\nInstead of spawning a new Windows shell for every tool call, your AI agent sends its commands to a single already-running program: **`fastsh`**. Because `fastsh` stays open from the start, per-command shell startup is eliminated completely, and the agent is notified the instant each command finishes with its output ready — eliminating `25–60 s` pipe-hang stalls and seconds of repeated startup delay per task.\n\n- **59 built-in commands provided:** Common developer tools (`rg`, `fd`, `awk`, `jq`, `sed`, `diff`, `outline`, `slice`, `date`, `hostname`, `whoami`, `printenv`, `time`, `fetch`, …) execute directly inside `fastsh` with a live-invalidated **64 MB RAM cache** — zero child processes spawned. For example, `outline --match 'fn run_' src` lists matching Rust function declarations with their paths and line numbers.\n- **Instant command/tool completion:** As soon as a command exits, `fastsh` returns its output to the agent immediately. If an external command leaves background child pipes open, `fastsh` closes those handles after **150 ms** instead of waiting out a `25–60 s` timeout.\n- **Parallel batch execution:** Agents can send **10–15 independent commands in a single `run_batch` call**, returning all results together instead of spawning a shell per command and avoiding extra LLM round-trips.\n- **Lower cost per task with `smart_digest`:** Suppose an agent only needs Chapter 6 of a research paper. Stock web fetches pull the entire page, exceed the inline cutoff (`10 KB` in Antigravity), write to a temp output file, and force the agent to read through it across multiple follow-up calls. `fastsh` returns a compact structural map under `8.8 KB` inline so the agent reads the exact section it needs directly.\n\n![Antigravity and Claude Code side-by-side comparison with fastsh](docs/showcase.gif)\n\n*Recorded side-by-side runs of the same 22-check Windows 11 benchmark, sped up to ~10 s: Antigravity drops from 61.5 s to 28.7 s wall time (38.0 s → 2.0 s tools), and the Claude Code app drops from 32.7 s to 19.6 s wall time (12.5 s → 0.72 s tools).*\n\n---\n\n## It's.. Really Really Fast. Take a look at the benchmarks.\n\n### 1. Command & Microprocess Speed (up to ~3,730× faster)\n\n![fastsh v1.4 vs stock Windows PowerShell 5.1 — 50 micro-commands in slow-mo and 1x real time](docs/benchmark-micro-50.gif)\n\n*50 mixed micro-commands (`echo`, `pwd`, `basename`, `dirname`, `test`, `true`, `hostname`, `whoami`, `date`, `$(( ))` × 5): Stock PowerShell 5.1 runs first at `1×` real time (`6.34 s` total, `126.7 ms/cmd` avg), then `fastsh` sweeps all 50 built-ins in **`1.70 ms`** (`0.034 ms/cmd` avg, shown in `2,000×` slow-mo → **`~3,730× faster`**; `8.03 ms` / `789×` across 50 separate sequential MCP `run` calls).*\n\n![fastsh v1.4 vs stock Windows PowerShell 5.1 — 6 real-world workloads live benchmark](docs/benchmark-v1.4.gif)\n\n*Live Windows 11 run across 6 real-world workloads (`7,134`-file `django/django`, `60k`-line logs, `outline --match`, and `worker_boot.py`): **`176×` faster** overall (`40.12 s → 228 ms`, `100×` excluding the `25 s` pipe stall), up to **`1,048×`** on warm cached repo search.*\n\n| Workload | Stock Windows | `fastsh` | Speedup |\n| --- | ---: | ---: | --- |\n| Tiny command (`echo ok`, median of 5) | `106.5 ms` *(PowerShell 5.1)* | **`0.03 ms`** | **`~3,500× faster`** |\n| 60k-line log analytics (`awk`, 24 files) | Python subprocess | **`28.5 ms`** (`25.9 ms` warm) | Zero interpreter startup |\n| Multi-pattern search (`7,134` files, `rg --counts`) | 6 separate passes | **`99.5 ms`** (`6.6 ms` warm) | Single walk (`~15×` faster warm in RAM cache) |\n| 6× parallel `rg` (`7,134` files, `run_batch`) | 6 shell spawns | **`107.4 ms → 7.5 ms`** | **~14× warm cache speedup** (zero-syscall hits) |\n| Orphaned background-child pipe stall | `25 s – 60 s` pipe-EOF stall | **`75–99 ms`** (`241 ms` in 8-job batch) | **Zero hangs** (IOCP + 150 ms pipe close) |\n\n### 2. Real AI Agent Speedups & Lower API Cost\n\nIdentical 22-check Windows 11 workload (`django/django` inventory + symbol counts, 60k log analytics, orphaned background-child pipe stall, and 8 live Rust doc fetches):\n\n| Agent | Wall Time | Tool Exec Time | Calls / Turn",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-12-18T06:03:00.126390"
+  },
+  {
+    "basic_info": {
+      "name": "Captae",
+      "full_name": "sol1560/Captae",
+      "owner": "sol1560",
+      "description": "Local media downloader and library for macOS, Windows and Linux, with a browser extension and an MCP server for AI assistants",
+      "url": "https://github.com/sol1560/Captae",
+      "clone_url": "https://github.com/sol1560/Captae.git",
+      "ssh_url": "git@github.com:sol1560/Captae.git",
+      "homepage": null,
+      "created_at": "2026-11-26T17:28:47Z",
+      "updated_at": "2026-12-18T05:54:15Z",
+      "pushed_at": "2026-12-03T00:24:39Z"
+    },
+    "stats": {
+      "stars": 2528,
+      "forks": 301,
+      "watchers": 2528,
+      "open_issues": 17,
+      "size": 14913
+    },
+    "tech_info": {
+      "language": "Rust",
+      "languages": {
+        "Rust": 2651825,
+        "TypeScript": 1598583,
+        "Kotlin": 615411,
+        "JavaScript": 492627,
+        "Swift": 327245,
+        "CSS": 218584,
+        "Shell": 193326,
+        "Python": 68579,
+        "PowerShell": 47920,
+        "C": 8541,
+        "NSIS": 6042,
+        "HTML": 3421
+      },
+      "license": "GNU Affero General Public License v3.0",
+      "topics": [
+        "browser-extension",
+        "downloader",
+        "mcp",
+        "media-library",
+        "rust",
+        "tauri",
+        "video-downloader",
+        "yt-dlp"
+      ]
+    },
+    "content": {
+      "readme": "# Captae\n\n简体中文 |Read english version here: [English](README.en.md)\n\n<a href=\"https://trendshift.io/repositories/382919?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-382919\" target=\"_blank\" rel=\"noopener noreferrer\"><img src=\"https://trendshift.io/api/badge/trendshift/repositories/382919/daily\" alt=\"sol1560%2FCaptae | Trendshift\" width=\"250\" height=\"55\"/></a>\n<a href=\"https://trendshift.io/repositories/382919?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-382919\" target=\"_blank\" rel=\"noopener noreferrer\"><img src=\"https://trendshift.io/api/badge/trendshift/repositories/382919/daily?language=Rust\" alt=\"sol1560%2FCaptae | Trendshift\" width=\"250\" height=\"55\"/></a>\n\nA local media downloader and manager for macOS, Windows, and Linux. Paste a link, or click \"Download\" next to a video in your browser, and Captae picks the quality, downloads it, saves it as a file that's easy to work with, and adds it to a media library you can search by subtitles.\n\nAI assistants like Claude and Cursor can also use it through MCP to download videos, find footage, and transcribe it. All your files, media, and login sessions stay on your own computer. Open source, licensed under AGPL-3.0.\n\nmacOS、Windows、Linux 上的本地媒体下载和管理工具。粘贴一个链接，或者在浏览器里点视频旁边的「下载」，Captae 挑好清晰度、下载、存成好用的文件，放进能搜字幕的素材库；\nClaude、Cursor 这些 AI 助手也能通过 MCP 让它下载、找素材、转文字。所有文件、素材和登录状态都只在你自己的电脑上。开源，AGPL-3.0 许可。\n\n![下载页](screenshots/downloads.png)\n\n## 能做什么\n\n- **下载**：YouTube、B 站、X、抖音 / TikTok、Instagram 等网站的视频和音频（网页交给 yt-dlp），M3U8（HLS）流和媒体直链。\n  下载前能看每一档清晰度多大；播放列表、多视频帖子、B 站分 P 可以挑着下；可以只下视频里的一段（输入框的「+」›「只下一段…」）；正在直播的可以「从现在开始录」，录够了「停止并保存」。\n- **要登录的也能下**：在 Captae 自带的登录窗口里登录一次，或者用浏览器插件带上浏览器里的登录状态（见下面「登录」）。\n- **说清楚为什么下不了**：要登录、要验证、地区限制、被网络拦截、视频已删除、受 DRM 保护……每种都有对应的说法和下一步按钮，不是一句笼统的「失败」。\n- **素材库**：下好的文件自动入库，按标题、标签和字幕里的话搜；搜到字幕里的某句话时列出是哪一句、第几秒，点一下从那一秒开始播，也能剪出这一句、把几句拼成一段；转换格式（MP4、WebM、MOV、ProRes、MP3、FLAC……）、精确剪辑、拼接、换音轨、生成和烧录字幕（翻译以后可以原文、译文都留着，做成双语字幕）、在访达中显示；重新编码时用显卡加速，显卡编不了自动换回普通编码。\n  本机的视频、声音、图片（或者装着它们的文件夹）直接拖进窗口就放进素材库，文件留在原来的位置；「复制文件」以后能粘贴到访达或剪辑软件里。\n  可以用你自己的 AI 模型（DeepSeek、OpenAI、本地的 Ollama……，自己填密钥）按内容分好类、加标签，分好的类能改名、合并，新下载的自动放进去；发过去的只有标题、简介和来源，看不出内容时附上封面和字幕的开头一段（最多 300 字）。\n- **语音转文字**：没有字幕的视频在本机识别成字幕和文字稿（faster-whisper，声音不上传）。\n- **发给 AI**：把一个视频整理成文字稿 + 关键画面，放进剪贴板，贴进 AI 对话就能让它理解视频内容。\n- **复制了链接也能下**：复制了视频链接、1 分钟内打开 Captae，它在下载页问一句要不要下（复制的那一刻什么都不弹）；Captae 里也能直接粘贴。抖音、小红书、B 站这些 App「分享」复制出来的一段文字也认，只取里面的链接；一次粘几条链接，回车全部开始下载。在 macOS 和 Linux 上，从浏览器地址栏把链接拖进 Captae 也会开始下载（Windows 上请粘贴）。\n- **订阅频道**：订阅 YouTube、B 站的频道和播放列表、播客的 RSS，Captae 开着时每 6 小时查一次，有新视频时侧栏「订阅」旁边写几个；可以只提醒，也可以查到就自动下载。粘频道、播放列表的链接时也能顺手订阅。\n- **浏览器插件**：网页里的视频旁边出现下载按钮和清晰度菜单，右下角显示进度；工具栏面板列出这一页能下的视频、声音和图片，最近找到的也会出现在 Captae 的侧栏里。\n  YouTube、X、小红书、B 站、TikTok、抖音、Instagram、Facebook 上，「下载」按钮直接放进网站自己的那一排按钮里（点赞、分享旁边），信息流里每条帖子下的就是这条帖子的视频；\n  小红书图文和 X 的图片帖能直接下原图；Captae 里粘小红书图文笔记（要先在 Captae 里登录小红书）、抖音图集的链接也能下，实况图存成苹果的实况照片；有字幕的视频，菜单里能单独下字幕（SRT）。\n- **存网页**：在网页上点右键「把这个网页存下来」，或者插件面板里「存下 › 存成网页」，整个网页存成一个 .html，图片、字体、样式和视频当时的画面都在文件里，断网也能打开；Captae 开着就放进素材库。\n- **复刻整站**：右键「复刻整站…」，把网页（可以连同链接到的同站网页，最多 30 页）打开时的每个请求原样录下来放进素材库；以后打开时 Captae 在你的电脑上回放，原网站的脚本照样运行，能点能翻页，断网也行。\n- **用 AI 复刻成可改的工程**：电脑上装着 [magpie](https://github.com/yetone/magpie) 时，可以让 magpie 里的模型照复刻下来的网页写一份干净的 HTML / CSS 工程，写好以后和原网页截图对照、差得多就再改（最多 3 轮）。用的是 magpie 里的模型额度。\n- **AI 助手**：MCP 服务器提供下载、转换、字幕、剪辑、拼接、查素材库、搜字幕里的话、给素材分类、预设、发给 AI 等工具；还有几个看视频用的提示词模板（镜头和画面、结构、要点和金句、能剪出来的片段），由你自己的 AI 来跑。你可以整个关掉，或者只开放一部分，每次调用都有记录。\n- **多种语言**：界面、提示和命令行支持简体中文、English、繁體中文、日本語、한국어、Deutsch、Español、Français，默认跟随系统，设置里可以换。\n\n| | |\n|---|---|\n| ![素材库](screenshots/library.jpg) | ![上手引导](screenshots/onboarding.jpg) |\n| ![设置：已登录的网站](screenshots/settings.png) | ![AI 助手](screenshots/agent.png) |\n\n## 只下一段\n\n- 下载页输入框左下角的「+」›「只下一段…」，填开始和结束时间（写 `1:23` 或秒数，结束不填就下到最后）。默认按关键帧快速截，开头可能早一点；打开「精确剪切」精确到帧，要重新编码，慢一些。\n- 网页视频（YouTube、B 站等）只下这一段，不用整个下完；直链和 M3U8 没法只下一段，先整个下完再截出这一段，只留片段。文件名和素材库里的标题后面带着时间段。\n- 只下了一段的不算这个视频「下载过了」：插件上的下载按钮照旧，「发给 AI」也不会拿这一段当整个视频。\n- AI 助手：`download` 的 `start`、`end`、`precise`。命令行：`captae download <链接> --section 1:23-4:56 [--precise]`。\n- 已经下好的视频，用素材库的「剪辑」截一段。\n\n## 录直播\n\n- 读到正在直播的链接（含电台流）时，Captae 会说「这是正在进行的直播」，点「从现在开始录」才开始录。录制中在下载页、浏览器插件网页上的卡片、插件工具栏面板里都能点「停止并保存」，\n  录到的部分整理成能播放的文件放进素材库；「取消录制」会删掉录到的，要先确认一次。直播自己结束了也会自动保存。\n- 录过的直播链接不算「下载过了」：直播频道的链接每次录到的是不同的内容，插件按钮、清晰度菜单、工具栏面板都不会说「下载过了」。\n- AI 助手让 Captae 录直播时，默认最多录 10 分钟（它可以说要录多久，最多 180 分钟），录满自动停止并保存；你也可以随时在 Captae 里提前「停止并保存」。\n- 命令行：`captae download <链接> --record-live [--max-minutes N]`。不写 `--max-minutes` 就一直录；录制中按一次 Ctrl-C 停止并保存，再按一次直接退出——\n  没来得及整理的原始数据会留着，命令行会告诉你在哪，7 天后自动删掉。\n- Captae 在录制中途退出了，下次打开时会把录到的部分整理好放进素材库，并提示一次放在哪。\n\n## 连接 AI 助手\n\n在 Captae 的「AI 助手」页：\n\n- **Claude Desktop、Cursor**：点「一键写入」，先给你看会改哪个配置文件、加什么，确认了才写；写好以后重启 AI 助手。\n- **Claude Code**：在终端里运行页面上那一行，形如 `claude mcp add captae -- /Applications/Captae.app/Contents/MacOS/captae mcp --stdio`。\n- **其他支持 MCP 的 AI 助手**：MCP 命令是 `<Captae 的位置>/Contents/MacOS/captae mcp --stdio`（Windows 是安装目录里的 `captae.exe`，Linux 是 `/usr/lib/Captae/captae`；stdio 方式）。支持 Skill 的，点「导出 Skill 文件」，放进",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-12-18T06:03:01.393696"
+  },
+  {
+    "basic_info": {
+      "name": "DeskDive",
+      "full_name": "lymvista/DeskDive",
+      "owner": "lymvista",
+      "description": "Open-source ~17 MB Rust alternative to OpenAI Skydive for Linux, Windows & macOS. <6 ms capture, DeepSeek / Gemini Live / Ollama / any model + stdio MCP.",
+      "url": "https://github.com/lymvista/DeskDive",
+      "clone_url": "https://github.com/lymvista/DeskDive.git",
+      "ssh_url": "git@github.com:lymvista/DeskDive.git",
+      "homepage": "https://lymvista.github.io/DeskDive/",
+      "created_at": "2026-12-15T09:45:49Z",
+      "updated_at": "2026-12-18T06:01:19Z",
+      "pushed_at": "2026-12-18T01:08:25Z"
+    },
+    "stats": {
+      "stars": 2451,
+      "forks": 294,
+      "watchers": 2451,
+      "open_issues": 60,
+      "size": 10349
+    },
+    "tech_info": {
+      "language": "Rust",
+      "languages": {
+        "Rust": 1791718,
+        "HTML": 160786,
+        "Python": 96054,
+        "CSS": 24537,
+        "JavaScript": 18471,
+        "Objective-C": 7728,
+        "Shell": 3884,
+        "PowerShell": 2499
+      },
+      "license": "Apache License 2.0",
+      "topics": [
+        "codex",
+        "computer-use",
+        "computer-use-agent",
+        "deepseek",
+        "desktop-agent",
+        "desktop-automation",
+        "gemini-live",
+        "gui-agent",
+        "linux",
+        "macos",
+        "mcp",
+        "ollama",
+        "openai-skydive",
+        "rust",
+        "skydive",
+        "skydive-alternative",
+        "voice-control",
+        "windows"
+      ]
+    },
+    "content": {
+      "readme": "<div align=\"center\">\n\n<picture>\n  <source media=\"(prefers-color-scheme: dark)\" srcset=\"assets/deskdive-logo-dark.png\">\n  <source media=\"(prefers-color-scheme: light)\" srcset=\"assets/deskdive-logo-light.png\">\n  <img alt=\"DeskDive\" src=\"assets/deskdive-logo-light.png\" width=\"320\">\n</picture>\n\n# DeskDive\n\n**~17 MB native Rust open-source alternative to OpenAI Skydive. Millisecond local clicks with any model.**\n\n<p>\n  English |\n  <a href=\"README.zh-CN.md\">简体中文</a> |\n  <a href=\"docs/i18n/README.ja.md\">日本語</a> |\n  <a href=\"docs/i18n/README.ko.md\">한국어</a> |\n  <a href=\"docs/i18n/README.es.md\">Español</a> |\n  <a href=\"docs/i18n/README.pt-BR.md\">Português</a>\n</p>\n\n<p>\n  <a href=\"#download\">Download</a> ·\n  <a href=\"#quick-start\">Quick start</a> ·\n  <a href=\"#models-and-cost\">Models &amp; Cost</a> ·\n  <a href=\"#use-deskdive-from-coding-agents-mcp\">MCP</a> ·\n  <a href=\"#safety-and-what-leaves-your-computer\">Safety</a> ·\n  <a href=\"#measured-benchmarks\">Benchmarks</a> ·\n  <a href=\"#faq\">FAQ</a>\n</p>\n\n<p>\n  <a href=\"https://github.com/lymvista/DeskDive/discussions\">Discussions</a> ·\n  <a href=\"CONTRIBUTING.md\">Contributing</a> ·\n  <a href=\"GOVERNANCE.md\">Governance</a> ·\n  <a href=\"SECURITY.md\">Security</a> ·\n  <a href=\"https://lymvista.github.io/DeskDive/\">Website</a> ·\n  <a href=\"https://lymvista.github.io/DeskDive/notes/v0-3-and-protocol/\">Engineering Notes</a>\n</p>\n\n<p>\n  <a href=\"https://github.com/lymvista/DeskDive/releases/tag/v0.3.0\"><img alt=\"Release v0.3.0\" src=\"https://img.shields.io/badge/release-v0.3.0-D94E28?style=flat-square\"></a>\n  <a href=\"LICENSE-MIT\"><img alt=\"License: MIT OR Apache-2.0\" src=\"https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-111214?style=flat-square\"></a>\n  <img alt=\"Rust 1.89+\" src=\"https://img.shields.io/badge/rust-~17%20MB%20binary-111214?style=flat-square\">\n  <img alt=\"Platforms\" src=\"https://img.shields.io/badge/platform-Linux%20|%20macOS%20|%20Windows-555555?style=flat-square\">\n  <a href=\"skills/deskdive/SKILL.md\"><img alt=\"MCP stdio server\" src=\"https://img.shields.io/badge/MCP-stdio%20server-111214?style=flat-square\"></a>\n</p>\n\n<img alt=\"DeskDive live capture driving Google Chrome and Excalidraw with click-through HUD exclusion, destructive review gate, and instant stop\" src=\"assets/deskdive-demo.gif\" width=\"880\">\n\n<sub>Live X11 capture driving Google Chrome + Excalidraw: click-through HUD excluded from capture frames, explicit `Confirm action?` gate on canvas reset, `10.74 ms` Stop ack, and `15.89 ms` Cancel ack.</sub>\n\n</div>\n\nDeskDive compiles to a single **~17 MB** native Rust binary with no Electron or Chromium shell. Local desktop operations run in milliseconds: **under 6 ms** 1080p capture (`5.74 ms` p50), **10–15 ms** real-desktop clicks and emergency stop (`10.74 ms`), **49 ms/step (~20 actions/sec)** full desktop control loops, and **under 25 ms/step (~40 steps/sec)** local GPU pointer control with `Dexter-1-0.8B` on an RTX 4090.\n\nBring **any model** (`DeepSeek`, `Gemini 4 Live`, `Ollama`, local GPU workers, or any OpenAI-compatible API), or attach `deskdive mcp` straight to Claude Code, Codex, Cursor, or OpenCode. Common everyday tasks:\n\n- Ask by voice or text to inspect an open window, summarize a UI error, or fill out a form across desktop apps.\n- Point a coding agent at your live browser via MCP to reproduce a layout bug, apply a fix, and verify the rendered result.\n- Run fully offline with local `Ollama` + local Whisper STT (`openai-transcribe`) so screen frames and audio never leave your machine.\n- Step in physically with your mouse or keyboard at any time to pause, or lock destructive clicks behind a local `Confirm` button.\n\n---\n\n## Download\n\n### Let your coding agent install and wire it\n\nPaste this into Claude Code, Codex, Cursor, or OpenCode (or install the skill directly with `npx skills add lymvista/DeskDive`):\n\n```text\nRead https://raw.githubusercontent.com/lymvista/DeskDive/main/skills/deskdive/SKILL.md and set up DeskDive for me. Install the binary, run `deskdive doctor --json`, and add the `deskdive` stdio entry from `deskdive mcp --print-config` without modifying existing providers or environment variables.\n```\n\n### Install directly or download a release binary\n\n```sh\n# Linux or macOS\ncurl -fsSL https://raw.githubusercontent.com/lymvista/DeskDive/main/scripts/install.sh | sh\n\n# From source (Rust 1.89+)\ncargo install --locked --git https://github.com/lymvista/DeskDive\n```\n\n```powershell\n# Windows (PowerShell)\nirm https://raw.githubusercontent.com/lymvista/DeskDive/main/scripts/install.ps1 | iex\n```\n\nDirect [`v0.3.0` release](https://github.com/lymvista/DeskDive/releases/tag/v0.3.0) downloads ([`SHA256SUMS`](https://github.com/lymvista/DeskDive/releases/download/v0.3.0/SHA256SUMS)):\n\n| Platform | Direct download | Target triple |\n| --- | --- | --- |\n| Windows x64 | [`deskdive-x86_64-pc-windows-msvc.zip`](https://github.com/lymvista/DeskDive/releases/download/v0.3.0/deskdive-x86_64-pc-windows-msvc.zip) | `x86_64-pc-windows-msvc` |\n| macOS Apple",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-12-18T06:03:02.662167"
+  },
+  {
+    "basic_info": {
+      "name": "cpui",
+      "full_name": "DEEIX-AI/cpui",
+      "owner": "DEEIX-AI",
+      "description": "Native desktop apps in Rust, rendered on the CPU.",
+      "url": "https://github.com/DEEIX-AI/cpui",
+      "clone_url": "https://github.com/DEEIX-AI/cpui.git",
+      "ssh_url": "git@github.com:DEEIX-AI/cpui.git",
+      "homepage": "https://cpui.io",
+      "created_at": "2026-11-28T09:44:59Z",
+      "updated_at": "2026-12-18T06:00:11Z",
+      "pushed_at": "2026-12-18T05:55:33Z"
+    },
+    "stats": {
+      "stars": 2317,
+      "forks": 138,
+      "watchers": 2317,
+      "open_issues": 22,
+      "size": 6099
+    },
+    "tech_info": {
+      "language": "Rust",
+      "languages": {
+        "Rust": 5100144,
+        "Java": 14296,
+        "Shell": 12494,
+        "Python": 9335,
+        "Handlebars": 1458,
+        "Fluent": 793,
+        "HTML": 675,
+        "C": 175
+      },
+      "license": "Apache License 2.0",
+      "topics": [
+        "cpui",
+        "framework",
+        "gui",
+        "icons",
+        "immediate-mode",
+        "rust",
+        "ui"
+      ]
+    },
+    "content": {
+      "readme": "<div align=\"center\">\n  <picture>\n    <source media=\"(prefers-color-scheme: dark)\" srcset=\"docs/images/logo-dark.svg\">\n    <img src=\"docs/images/logo.svg\" width=\"72\" alt=\"CPUI\">\n  </picture>\n  <h1>CPUI</h1>\n  <p>Native desktop apps in Rust, rendered on the CPU.</p>\n  <p>\n    <a href=\"https://cpui.io\">Website</a> ·\n    <a href=\"https://cpui.io/guides/guide/\">Documentation</a> ·\n    <a href=\"https://cpui.io/components/\">Components</a> ·\n    <a href=\"README.zh-CN.md\">简体中文</a>\n  </p>\n  <p>\n    <a href=\"https://github.com/DEEIX-AI/cpui/actions/workflows/ci.yml\"><img src=\"https://github.com/DEEIX-AI/cpui/actions/workflows/ci.yml/badge.svg\" alt=\"CI\"></a>\n    <a href=\"LICENSE\"><img src=\"https://img.shields.io/badge/license-Apache--2.0-blue.svg\" alt=\"License\"></a>\n    <a href=\"Cargo.toml\"><img src=\"https://img.shields.io/badge/rust-1.89%2B-orange.svg\" alt=\"Rust 1.89+\"></a>\n  </p>\n</div>\n\nCPUI is a native UI framework for Rust desktop applications. It renders entirely on the CPU, requires no GPU, and an 800×600 window uses only 28 MB of memory.\n\n<p>\n  <img src=\"docs/images/gallery-light.png\" width=\"49%\" alt=\"The widget gallery in the light theme\">\n  <img src=\"docs/images/gallery-dark.png\" width=\"49%\" alt=\"The widget gallery in the dark theme\">\n</p>\n\n> **CPUI 0.4** is the current release series. Support for each platform is listed under [Platforms](#platforms).\n\n## Features\n\n- **Native.** Applications compile to machine code, with no browser or script runtime. Windows, input methods, the clipboard, file dialogs and accessibility use the operating system's own interfaces.\n- **Lightweight.** An idle 800×600 window uses 28 MB of memory. The `hello` example builds to a 3 MB executable and opens its window within 100 ms on macOS.\n- **Fast.** An idle window draws nothing, and a change redraws only the affected region. A full 800×600 frame takes about 0.1 ms; scrolling a 100,000-row list takes about 0.2 ms per frame. See [Performance](https://cpui.io/guides/performance/).\n- **Immediate mode.** The interface is a function of the application's state. Widgets return their results where they are called, so `if ui.button(\"Save\").clicked()` is a complete click handler, and application data never needs to be synchronized with the interface.\n- **Chained styling.** Layout and appearance are set with chained methods such as `.p(24).gap(12)`. A theme is a set of named colors and sizes, with light and dark variants and five gray scales.\n- **40+ UI widgets**, including sortable tables with multiple selection, trees, virtual lists, searchable selects, date and color pickers, dialogs, sheets, menus and toasts.\n\n## Quick start\n\n```toml\n[dependencies]\ncpui = \"0.4.0\"\n```\n\n```rust\nuse cpui::{App, Options, Ui};\n\n#[derive(Default)]\nstruct Counter {\n    count: u32,\n    name: String,\n}\n\nimpl App for Counter {\n    fn ui(&mut self, ui: &mut Ui<'_>) {\n        ui.column().p(24).gap(12).children(|ui| {\n            ui.heading(format_args!(\"Clicked {} times\", self.count));\n            if ui.button(\"Click\").primary().clicked() {\n                self.count += 1;\n            }\n            ui.text_input(&mut self.name).placeholder(\"Name\");\n            ui.progress((f64::from(self.count) / 10.0).min(1.0)).w(200);\n        });\n    }\n}\n\nfn main() -> Result<(), cpui::Error> {\n    cpui::run(Options::default(), Counter::default())\n}\n```\n\n[Getting started](https://cpui.io/guides/guide/) builds a first application step by step.\n\n## Widgets\n\n| Group | Widgets |\n|---|---|\n| Text and display | Text, Icon, Image, Avatar, Badge, Alert, Kbd, Skeleton, Spinner, Progress, Empty |\n| Inputs and controls | Button, Toggle, Toggle Group, Checkbox, Radio, Switch, Slider, Range Slider, Color Picker, Number Input, Text Input, Textarea, Select, Combobox, Date Picker, Calendar, Tabs, Sidebar Item, Collapsible, Accordion |\n| Forms | Field, Form |\n| Data | List, Table, Tree |\n| Popups and menus | Popover, Dialog, Sheet, Drawer, Alert Dialog, Dropdown Menu, Context Menu, Menu Bar, Toast, Tooltip |\n| Layout | Row, Column, Flow, Grid, Stack, Available Width, Container, Card, Resizable, Scroll, Overlay, Separator, Spacer |\n| Custom drawing | Canvas, Custom |\n\nEach widget is shown live, with its code and options, at [cpui.io/components](https://cpui.io/components/). On the desktop, run the `catalog` example.\n\nThe built-in icons are browsable at [cpui.io/icons](https://cpui.io/icons/). They are also published on their own as [`cpui-icons`](crates/cpui-icons), a crate with no dependencies that provides each icon as geometry or SVG for use with any renderer.\n\n## Documentation\n\nThe full documentation is published at [cpui.io](https://cpui.io).\n\nGuides:\n\n- [Getting started](https://cpui.io/guides/guide/)\n- [Layout](https://cpui.io/guides/layout/)\n- [Theming](https://cpui.io/guides/theming/)\n- [Internationalization](https://cpui.io/guides/i18n/)\n- [Custom widgets](https://cpui.io/guides/widgets/)\n- [Packaging and distribution](https://cpui.io/guides/distribution/)\n\nProject:\n\n- [Design](https://cpui.",
+      "default_branch": "dev"
+    },
+    "fetched_at": "2026-12-18T06:03:03.920706"
+  },
+  {
+    "basic_info": {
+      "name": "Wireless-Device-Battery-Monitor",
+      "full_name": "ferloom/Wireless-Device-Battery-Monitor",
+      "owner": "ferloom",
+      "description": "BatteryHub - Rewritten in Rust",
+      "url": "https://github.com/ferloom/Wireless-Device-Battery-Monitor",
+      "clone_url": "https://github.com/ferloom/Wireless-Device-Battery-Monitor.git",
+      "ssh_url": "git@github.com:ferloom/Wireless-Device-Battery-Monitor.git",
+      "homepage": "",
+      "created_at": "2026-11-22T16:20:58Z",
+      "updated_at": "2026-12-18T05:58:09Z",
+      "pushed_at": "2026-12-15T22:01:51Z"
+    },
+    "stats": {
+      "stars": 2201,
+      "forks": 182,
+      "watchers": 2201,
+      "open_issues": 187,
+      "size": 3976
+    },
+    "tech_info": {
+      "language": "Rust",
+      "languages": {
+        "Rust": 3235369,
+        "Python": 21511,
+        "PowerShell": 10653
+      },
+      "license": "GNU General Public License v3.0",
+      "topics": [
+        "battery",
+        "dualsense",
+        "logitech",
+        "razer",
+        "rust",
+        "steelseries",
+        "taskbar",
+        "windows"
+      ]
+    },
+    "content": {
+      "readme": "<p align=\"center\"><img src=\"res/batteryhub.png\" width=\"112\" alt=\"BatteryHub icon\"></p>\n\n<h1 align=\"center\">BatteryHub v2.9</h1>\n\n<p align=\"center\">\n<b>An ultra-lightweight Rust implementation of BatteryHub for Windows.</b><br>\nBattery levels of your wireless mouse, headset, keyboard and controller, right on the taskbar,<br>\nin <b>under 1 MB of RAM</b> and under half a second of CPU time a minute.\n</p>\n\n<p align=\"center\">\n<a href=\"../../releases/latest\"><img src=\"https://img.shields.io/github/v/release/ferloom/Wireless-Device-Battery-Monitor?label=download&logo=windows\" alt=\"Latest release\"></a>\n<a href=\"../../releases\"><img src=\"https://img.shields.io/github/downloads/ferloom/Wireless-Device-Battery-Monitor/total?label=downloads&logo=github\" alt=\"Total downloads\"></a>\n<a href=\"../../actions/workflows/ci.yml\"><img src=\"../../actions/workflows/ci.yml/badge.svg\" alt=\"CI\"></a>\n<img src=\"https://img.shields.io/badge/written%20in-Rust-dea584?logo=rust\" alt=\"Written in Rust\">\n<img src=\"https://img.shields.io/badge/license-GPL--3.0-blue\" alt=\"GPL-3.0\">\n<a href=\"https://discord.gg/aVp2E7a9tb\"><img src=\"https://img.shields.io/badge/chat-Discord-5865F2?logo=discord&logoColor=white\" alt=\"Discord\"></a>\n<a href=\"https://ferloom.lol/donate\"><img src=\"https://img.shields.io/badge/support-donate-191C1F\" alt=\"Support BatteryHub\"></a>\n</p>\n\n<p align=\"center\">\n<img src=\"res/screenshot-card.png\" width=\"300\" alt=\"Hover card: Logitech PRO 2 LIGHTSPEED, 71%, about 3 d 13 h left, level bar, Logitech receiver, chart of the last 12 hours and a 12-hour forecast\"><br>\n<img src=\"res/screenshot-taskbar.png\" width=\"402\" alt=\"BatteryHub on the Windows 11 taskbar next to the notification area: headset 72%, mouse 71%\">\n</p>\n\n<p align=\"center\"><b>Questions, ideas or help: join the <a href=\"https://discord.gg/aVp2E7a9tb\">BatteryHub Discord</a>.</b></p>\n\n> [!CAUTION]\n> ## BatteryHub is FREE. Never pay for it.\n> **BatteryHub is free and will always stay free. Nobody should ever pay for it.**\n>\n> **If you paid someone for BatteryHub, you were scammed: ask them for a refund**, and report the seller where you bought it.\n>\n> Why this notice is here: the team found people **selling BatteryHub for money**. The owners never sold it and never would. That is also why the program says it is free after a new installation, and in its *Help* menu.\n>\n> The only official place to get it is this GitHub page: **[download the latest release](../../releases/latest)**. A [tip](https://ferloom.lol/donate) is always voluntary, never required.\n\n> [!IMPORTANT]\n> **This is a recode of krisgfx9/Wireless-Device-Battery-Monitor** (the C++ BatteryHub by krisgfx9), not a fork and not the original.\n> It rewrites the original in Rust. The idea, the look of the taskbar strip and the device protocols all come from the original project, and the credit for them goes to its authors.\n>\n> **The original is back on GitHub:** [krisgfx9/Wireless-Device-Battery-Monitor](https://github.com/krisgfx9/Wireless-Device-Battery-Monitor). The krisgfx9 account, suspended on 22 November 2026, has been restored. The original author also has the [original C++ BatteryHub's Discord](https://discord.gg/NcjNt4yE3q).\n>\n> This recode is still **not the original**, but it **is supported and will stay supported**: it keeps being developed and updated, with new devices added from [device requests](../../issues).\n\n<p align=\"center\"><b>Made with ❤️ by <a href=\"https://github.com/ferloom\">ferloom</a></b> (with the help of Claude AI)</p>\n\n---\n\n## Contents\n\n[Download](#download) · [Support the project](#support-the-project) · [Problem with a new version?](#problem-with-a-new-version-downgrade-and-report-it) · [Features](#features) · [Using it](#using-it) · [Your own language](#translations-create-your-own-language) · [Setup](#setup-install--update--uninstall) · [Resource usage vs. the original](#resource-usage-vs-the-original) · [Taskbar compatibility](#taskbar-compatibility) · [Supported devices](#supported-devices) · [Unsupported devices](#unsupported-devices) · [Testing](#testing) · [Building](#building-from-source) · [Code signing policy](#code-signing-policy) · [Privacy](#privacy) · [Contributors](#contributors) · [License](#license)\n\n## Download\n\nGet **`BatteryHub-Taskbar-Setup-v2.9.exe`** (or the ARM64 one, see below) from the [**latest release**](../../releases/latest), run it and click **Install**.\n\n- No administrator rights needed (per-user install).\n- **Which file?** Normal PCs (Intel / AMD, x64): `BatteryHub-Taskbar-Setup-v2.9.exe`. Windows on ARM (Snapdragon and the like; *Settings → System → About → System type* says \"ARM-based\"): `BatteryHub-Taskbar-Setup-v2.9-arm64.exe`. Updates and *Install another version...* fetch the file of the same kind. The ARM64 build is made from the same source but has **not been tested on ARM hardware yet**; the CPU temperature (PawnIO, x86 registers) is not available on ARM, the other sensors and devices are.\n- Already installed? Use *Check for updates...* in the right",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-12-18T06:03:05.199637"
+  },
+  {
+    "basic_info": {
+      "name": "sleepytoken",
+      "full_name": "erkamyaman/sleepytoken",
+      "owner": "erkamyaman",
+      "description": "Spends your leftover AI tokens while you sleep, turning the ideas in your notes into projects.",
+      "url": "https://github.com/erkamyaman/sleepytoken",
+      "clone_url": "https://github.com/erkamyaman/sleepytoken.git",
+      "ssh_url": "git@github.com:erkamyaman/sleepytoken.git",
+      "homepage": null,
+      "created_at": "2026-12-08T11:07:44Z",
+      "updated_at": "2026-12-18T04:34:58Z",
+      "pushed_at": "2026-12-17T17:23:12Z"
+    },
+    "stats": {
+      "stars": 2159,
+      "forks": 210,
+      "watchers": 2159,
+      "open_issues": 45,
+      "size": 10303
+    },
+    "tech_info": {
+      "language": "Rust",
+      "languages": {
+        "Rust": 830870,
+        "JavaScript": 4931,
+        "Ruby": 1297,
+        "Tape": 429
+      },
+      "license": "MIT License",
+      "topics": [
+        "ai",
+        "ai-agents",
+        "automation",
+        "claude-code",
+        "cli",
+        "codex",
+        "coding-agents",
+        "gemini-cli",
+        "grok",
+        "llm",
+        "overnight",
+        "productivity",
+        "rust",
+        "tokens"
+      ]
+    },
+    "content": {
+      "readme": "<p align=\"center\">\n  <img src=\"docs/assets/logo.png\" width=\"300\" alt=\"The sleepy token: an orange coin asleep in a nightcap\">\n</p>\n\n<h1 align=\"center\">sleepytoken</h1>\n\n<p align=\"center\"><b>You sleep. Your agents don't.</b><br>\nYour AI usage resets at 3am with 40% still unused. sleepytoken spends it. It reads your notes and agent sessions, picks the ideas you never got to, and your coding agents build them overnight. No questions asked.</p>\n\n<p align=\"center\">\n  <img src=\"https://img.shields.io/badge/macOS%20·%20Linux%20·%20Windows-native-2563EB\" alt=\"Native binaries for macOS, Linux and Windows\">\n  <a href=\"LICENSE\"><img src=\"https://img.shields.io/badge/license-MIT-555\" alt=\"MIT license\"></a>\n  <a href=\"https://crates.io/crates/sleepytoken\"><img src=\"https://img.shields.io/crates/v/sleepytoken?color=E4703E&label=crates.io\" alt=\"crates.io version\"></a>\n  <a href=\"https://www.npmjs.com/package/sleepytoken\"><img src=\"https://img.shields.io/npm/v/sleepytoken?color=E4703E&label=npm\" alt=\"npm version\"></a>\n  <a href=\"https://github.com/erkamyaman/sleepytoken\"><img src=\"https://img.shields.io/github/stars/erkamyaman/sleepytoken?style=social\" alt=\"GitHub stars\"></a>\n</p>\n\n<p align=\"center\">\n  <a href=\"https://trendshift.io/repositories/403871?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-403871\" target=\"_blank\" rel=\"noopener noreferrer\"><img src=\"https://trendshift.io/api/badge/trendshift/repositories/403871/daily?language=Rust\" alt=\"erkamyaman%2Fsleepytoken | Trendshift\" width=\"250\" height=\"55\"/></a>\n</p>\n\n<p align=\"center\"><b><a href=\"#quick-start\">Install</a></b> · <a href=\"https://github.com/erkamyaman/sleepytoken/releases\">Releases</a> · <a href=\"#works-with\">Agents</a> · <a href=\"#where-the-ideas-come-from\">Idea sources</a> · <a href=\"#safety\">Safety</a><br>\nMade in Türkiye 🇹🇷 by <a href=\"https://github.com/erkamyaman\">erKam Yaman</a> · <a href=\"https://github.com/sponsors/erkamyaman\">❤️ Sponsor me</a></p>\n\n<p align=\"center\">\n  <img src=\"docs/assets/night.gif\" alt=\"An example night: three agents grill ideas into specs, Codex and Claude hit their limits, their work is saved and another agent takes over, they come back when their windows reset, and the morning report lists three finished tasks.\" width=\"820\">\n  <br>\n  <sub>An example night (<code>docs/demo-night</code>), played back with <code>sleepytoken replay</code>.</sub>\n</p>\n\n<table>\n  <tr>\n    <td width=\"25%\" valign=\"top\">\n      <b>Mine</b><br>\n      Reads your Claude, Codex, Gemini and other agent sessions, your notes, TODO comments and issues, and ranks the ideas you keep coming back to.\n    </td>\n    <td width=\"25%\" valign=\"top\">\n      <b>Pick</b><br>\n      An agent reads the ranked ideas and picks tonight's work: unfinished, worth doing, and doable alone in a few hours.\n    </td>\n    <td width=\"25%\" valign=\"top\">\n      <b>Grill</b><br>\n      Each idea is grilled one decision at a time, and the agent answers every question itself from your own notes. Answers your notes can't back are marked as guesses. The result is a <code>SPEC.md</code>.\n    </td>\n    <td width=\"25%\" valign=\"top\">\n      <b>Build</b><br>\n      Every agent works in parallel. When one hits its limit, the next takes the task over from <code>NOTES.md</code>. When a window resets, that agent comes back.\n    </td>\n  </tr>\n</table>\n\n**Your subscriptions reset whether you used them or not.** Claude Pro and Max, ChatGPT Plus and Pro\n(Codex), Gemini, Grok, Cursor and Copilot all give you a window of usage, and whatever is left when it\nresets is gone. sleepytoken turns that leftover into work: projects you mentioned and never started,\nresearch you said you would do later, fixes in your own repositories on a branch of their own. It\nruns the agents you already have, with the logins you already have, so it costs nothing on top of\nwhat you pay (as long as paid overage is off). In the morning there is one report: what it picked and why, what got done, and where\neach result is.\n\nA night looks like this (example):\n\n```text\n☾ sleepytoken v1.1.0\n23:41 → 07:30 (7h 49m) · 90m/run · max 6 tasks · results in ~/sleepytoken/2026-12-08 · Ctrl-C stops and still writes the report\n  claude   ············ no usage report · runs until claude says stop\n  codex    ███████░░░░░  56% left · resets 01:40 · week 93% left\n  gemini   ············ no usage report · runs until gemini says stop\n▸ read 4 sources (claude sessions, markdown notes, TODO comments, GitHub issues) · 529 snippets → 60 ideas\n▸ claude is reading the ideas and choosing tonight's work\n✓ picked grok-adapter · build · came up in 3 sessions and your ideas.md this week\n✓ picked usage-limits-research · research · you said \"look into this later\" twice\n23:41 claude   ▸ grilling · 7h 49m left grok-adapter\n23:52 claude   ✓ SPEC.md grok-adapter\n02:14 claude   ☾ hit its limit · back at 03:00 · grok-adapter goes back in the queue\n02:14 claude   ⤓ saved grok-adapter · 6 files changed, 241 insertions(+)\n02:14 codex    → takes over",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-12-18T06:03:06.493174"
+  },
+  {
+    "basic_info": {
+      "name": "deslop-please",
+      "full_name": "deterministic-machines/deslop-please",
+      "owner": "deterministic-machines",
+      "description": "Bring (back) sanity to your code",
+      "url": "https://github.com/deterministic-machines/deslop-please",
+      "clone_url": "https://github.com/deterministic-machines/deslop-please.git",
+      "ssh_url": "git@github.com:deterministic-machines/deslop-please.git",
+      "homepage": "",
+      "created_at": "2026-11-22T05:36:03Z",
+      "updated_at": "2026-12-18T05:01:03Z",
+      "pushed_at": "2026-12-17T08:01:08Z"
+    },
+    "stats": {
+      "stars": 1936,
+      "forks": 119,
+      "watchers": 1936,
+      "open_issues": 12,
+      "size": 1141
+    },
+    "tech_info": {
+      "language": "Rust",
+      "languages": {
+        "Rust": 1976135,
+        "Shell": 4023,
+        "Nix": 2145
+      },
+      "license": "MIT License",
+      "topics": []
+    },
+    "content": {
+      "readme": "# deslop-please\n\n[![slop](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fdeterministic-machines%2Fdeslop-please%2Fbadges%2Fslop.json)](https://github.com/deterministic-machines/deslop-please/actions/workflows/ci.yml?query=branch%3Amain)\n[![test](https://github.com/deterministic-machines/deslop-please/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/deterministic-machines/deslop-please/actions/workflows/ci.yml?query=branch%3Amain)\n[![crates.io](https://img.shields.io/crates/v/deslop-please.svg)](https://crates.io/crates/deslop-please)\n[![crates.io downloads](https://img.shields.io/crates/d/deslop-please?label=crates.io%20downloads)](https://crates.io/crates/deslop-please)\n[![release downloads](https://img.shields.io/github/downloads/deterministic-machines/deslop-please/total?label=release%20downloads)](https://github.com/deterministic-machines/deslop-please/releases)\n\nAn opinionated linter to remove sloppy code. It follows [*A Philosophy of Software Design*](https://www.amazon.com/Philosophy-Software-Design-John-Ousterhout/dp/1732102201): \n**deep** modules, **narrow** interfaces. \n\n\n### Install\n\nBash:\n```bash\ncurl -fsSL https://raw.githubusercontent.com/deterministic-machines/deslop-please/main/install.sh | sh\n```\n\nCargo:\n```bash\ncargo install deslop-please\n```\n\nNix:\n```bash\nnix run github:deterministic-machines/deslop-please\n```\n\nSupports Rust, TypeScript, JavaScript, Go, Python, Swift, Java, Kotlin and C++. More languages are welcome as long as they have a [`tree-sitter`](https://tree-sitter.github.io/tree-sitter/) grammar.\n\n```bash\n> deslop-please\n\nerror[field-leak]: `RunQueue::items` is known outside `RunQueue`: 4 places in 2 modules\n  --> src/sched/policy.rs:7:1\n  = note: src/sched/policy.rs:7:1: `runqueue::sched::policy::admit`\n  = note: src/sched/policy.rs:12:1: `runqueue::sched::policy::next`\n  = note: src/sched/report.rs:4:1: `runqueue::sched::report::backlog`\n  = note: src/sched/report.rs:8:1: `runqueue::sched::report::drained`\n    runqueue::queue::ring::RunQueue\n      items ◀━┳━ 2  runqueue::sched::policy\n              ┗━ 2  runqueue::sched::report\n      also known outside: head\n      kept: limit\n\ndeslop-please: 65535 errors, well done!\n```\n\nPass `--lang` to check one language (`rust`, `typescript`/`ts`/`js`, `go`, `python`/`py`, `swift`, `java`, `kotlin`/`kt`, `cpp`/`c++`):\n\n```bash\ndeslop-please --lang ts\n```\n\nFor C++, run `deslop-please --lang cpp` from the source root or inside a\nCMake project. A nested CMake directory with its own `project(...)` starts\na separate scan. Directories form the module tree. The frontend reads `.cc`,\n`.cpp`, `.cxx`, `.hh`, `.hpp`, and `.hxx`, and follows quoted includes\nrelative to the including file to find project-local `.h` headers. In a\nmixed-language root, automatic C++ discovery requires a root\n`CMakeLists.txt` or a C++ source or header with one of those six extensions\ndirectly in the root.\n\nCross-file calls and field accesses contribute to architecture findings when\ntheir targets can be resolved. The frontend joins matching header declarations\nand out-of-line definitions. Overloaded calls, members inherited from a base\nclass, templates, macro expansion, build-selected preprocessor branches, and\nconfigured include paths are outside this initial coverage. Clock checks\nrecognize qualified uses of standard chrono clocks and thread sleeps in\n`test/`, `tests/`, and files whose names begin with `test_` or whose stems end\nwith `_test` or `_tests`.\n\n### It's not my fault \n\nSure, let's just mute them:\n\n```bash\ndeslop-please --update-allow .deslop-please.allow  \ndeslop-please --allow .deslop-please.allow \n```\n\nTo ignore every result from a lint, name it with `--ignore`:\n\n```bash\ndeslop-please --ignore wide-directory\ndeslop-please --ignore wide-directory,long-file\n```\n\nYou can also repeat `--ignore`. Ignored results are left out of text, JSON,\nSARIF, and `--update-allow` output, and do not affect the exit status.\n\n### Bring your own frontend\n\nThe lints read an IR of the workspace, not the source. Write it out instead\nof linting, or lint one another tool wrote; [docs/ir.md](docs/ir.md)\ndescribes it:\n\n```bash\ndeslop-please --write-ir workspace.ir.jsonl\ndeslop-please --from-ir workspace.ir.jsonl\n```\n\n### Add to your `AGENTS.md`\n\n```markdown\n-  Run [`deslop-please`](https://github.com/deterministic-machines/deslop-please) to check for sloppy code structure.\n-  Errors flagged by `deslop-please` must be fixed from first principles, don't do mechanical moves to hide them.\n    - `module-cycle` & `tangle`: what is the indented layer of abstraction? Which module should be at which layer?\n    - `field-leak` & `shallow-module`: Why we have these fields/functions at all? What are the patterns of use? Can they be hidden behind a narrow interface? Don't fix each leak one at a time, fix them holistically.\n    - `time-in-test`: what is the test waiting for? Wait for that itself, or pass the clock in and let the test set it.\n    - Draw a ",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-12-18T06:03:07.732228"
+  },
+  {
+    "basic_info": {
+      "name": "xbox-emulator",
+      "full_name": "omonkeyz/xbox-emulator",
+      "owner": "omonkeyz",
+      "description": "Progress notes for running Xbox Series X|S builds on PC (TomBox + rage9)",
+      "url": "https://github.com/omonkeyz/xbox-emulator",
+      "clone_url": "https://github.com/omonkeyz/xbox-emulator.git",
+      "ssh_url": "git@github.com:omonkeyz/xbox-emulator.git",
+      "homepage": null,
+      "created_at": "2026-11-21T08:08:39Z",
+      "updated_at": "2026-12-17T20:07:04Z",
+      "pushed_at": "2026-11-25T13:47:56Z"
+    },
+    "stats": {
+      "stars": 1810,
+      "forks": 116,
+      "watchers": 1810,
+      "open_issues": 54,
+      "size": 10075
+    },
+    "tech_info": {
+      "language": "Rust",
+      "languages": {
+        "Rust": 17485676,
+        "Python": 251550,
+        "PowerShell": 168529,
+        "C++": 29793,
+        "C": 14838,
+        "Shell": 6710,
+        "Perl": 893,
+        "HLSL": 653,
+        "GLSL": 370
+      },
+      "license": "GNU General Public License v3.0",
+      "topics": []
+    },
+    "content": {
+      "readme": "# Xbox Emulator\n\n**Running the Xbox Series X|S library on PC. A continuation of [drycheetah84/TomBox](https://github.com/drycheetah84/TomBox).**\n\nThe runtime reimplements the console's platform layer (Xbox-flavoured Direct3D 12, precompiled RDNA2 shaders, unified-memory textures, system libraries) so dumped, already-decrypted Xbox Series X|S builds run as normal Windows processes. It is not tied to any single title. This repo tracks our continuation — new titles brought up, platform calls extended, shader stages unlocked.\n\nUses legally obtained, already-decrypted dumps. The runtime does no key extraction or package decryption.\n\n**Source code:** the emulator's Rust workspace is in this repo: [`crates/`](crates/), [`tools/`](tools/) and `Cargo.toml`. It contains no game files, binaries or build output.\n\n**Contributing:** pull requests are welcome, especially console library functions still marked missing in the [library map](docs/LIBRARY_MAP.md). See [CONTRIBUTING.md](CONTRIBUTING.md). Licensed GPL-3.0-or-later (see [LICENSE](LICENSE)). Releases before this change remain available under MIT OR Apache-2.0.\n\n## Status\n\n[![system functions](docs/img/badge-imports.svg)](docs/img/progress.svg)\n[![Direct3D 12.x methods](docs/img/badge-d3d12x.svg)](docs/img/progress.svg)\n[![RDNA2 instructions](docs/img/badge-instructions.svg)](docs/img/progress.svg)\n[![shaders translated](docs/img/badge-shaders.svg)](#tested-titles)\n[![shader stages](docs/img/badge-stages.svg)](docs/img/progress.svg)\n[![milestones](docs/img/badge-milestones.svg)](#milestones)\n[![titles examined](docs/img/badge-titles.svg)](#tested-titles)\n[![Xbox console libraries](docs/img/badge-console.svg)](docs/LIBRARY_MAP.md)\n\n[![progress map](docs/img/progress.svg)](docs/img/progress.svg)\n\n<sub>One square per item. The first four sections use upstream's definitions so the numbers stay comparable: green = done, amber = partial (a stub, a forwarder, or not verified to work), grey = not done — imported system functions of the Fortnite EXE, Direct3D 12.x interface methods, RDNA2 shader instructions the decoder knows, and the eight shader stages (mesh and amplification still grey). The fifth section is ours and covers Xbox console libraries only: the exports of the console OS DLLs (EmbeddedXvd of every analysed title, union, so the newest console OS sets the surface) that no same-named DLL in a PC's <code>C:\\Windows\\System32</code> exports, so console-only DLLs (d3d12_xs, xg_xs, xmem, AcpHal, chad, xapu, xcrdapi, the *legacy variants, ...) count in full and modified PC DLLs (kernel32, advapi32, mfplat, ...) only for their console-only exports, plus the GDK wrappers the emulator redirects; plain Windows DLLs (ntdll, msvcrt, ucrtbase, combase, ...) are not shown. Coloured implemented / forwarded / stub / missing; lighter squares are functions an analysed title imports. Per-title import coverage likewise counts only imports from console libraries. Generated by <code>tools/progress/gen.py</code>; per-function tables in <a href=\"docs/LIBRARY_MAP.md\">docs/LIBRARY_MAP.md</a>, headline numbers in <a href=\"tools/progress/summary.json\">tools/progress/summary.json</a>.</sub>\n\n## Milestones\n\nCounted live by `tools/progress/gen.py`; full table with evidence in [docs/MILESTONES.md](docs/MILESTONES.md).\n\n| Milestone | State |\n|---|---|\n| All imported system functions covered (671/671) | done |\n| Full title shader sweep translated (105,506/105,506) | done |\n| All Direct3D 12.x methods covered | in progress (map) |\n| All RDNA2 instructions verified | in progress (map) |\n| All shader stages (Mesh, Amplification) | in progress (map) |\n| All Xbox console libraries covered | in progress (map) |\n| Fortnite boots, first frames, login, hotfix, mode select, BR lobby | done (7 run milestones) |\n| Keyboard / controller input | done: Trackmania, host pad and keyboard drive the menus to a campaign map (user session 2026-11-22) |\n| Gameplay | done: Trackmania drives Training - 01 and loads campaign Spring 2024 - 01 |\n| A second title running | done: Trackmania and Terraria |\n| 3D scene correct | not reached: Trackmania renders its races, but video and streamed textures stay black and the stencil-tested lighting passes are dark |\n| Audio | in progress: XAudio2 engine and XMA2 source voices come up (Trackmania, 2026-11-22); audible output not verified, test runs are muted |\n\n## Tested titles\n\n| Title | Build | Result |\n|---|---|---|\n| Fortnite (Chapter 2 Season 4) | 2.0.1461.7919 | Boots, logs in to a private server, reaches the lobby. 2D interface correct. 3D scene lit but the character material is wrong and bloom shows artifacts. No audio. Not playable. On this machine (2026-11-21): boots, first frames, window on the primary monitor, login complete, hotfix success, game-mode select, Battle Royale lobby (`UI.State.Athena.Frontend`). |\n| Trackmania | 1.6.2.0 (game build 2024-04-30, GameVersion 3.3.0) | **Boots and plays.** Menus, login against the in-process online backend, Training - 01 race ren",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-12-18T06:03:09.016336"
+  },
+  {
+    "basic_info": {
+      "name": "nvdriver-windows",
+      "full_name": "nvdriver/nvdriver-windows",
+      "owner": "nvdriver",
+      "description": "The Official Unofficial NVIDIA Windows Driver — 100% Rust, clean-room, open-source driver for CUDA, Desktop & Gaming built on nvdriver",
+      "url": "https://github.com/nvdriver/nvdriver-windows",
+      "clone_url": "https://github.com/nvdriver/nvdriver-windows.git",
+      "ssh_url": "git@github.com:nvdriver/nvdriver-windows.git",
+      "homepage": null,
+      "created_at": "2026-12-03T00:52:13Z",
+      "updated_at": "2026-12-18T05:52:09Z",
+      "pushed_at": "2026-12-18T05:17:29Z"
+    },
+    "stats": {
+      "stars": 1720,
+      "forks": 98,
+      "watchers": 1720,
+      "open_issues": 96,
+      "size": 32924
+    },
+    "tech_info": {
+      "language": "Rust",
+      "languages": {
+        "Rust": 3157137,
+        "Python": 94888,
+        "PowerShell": 37601
+      },
+      "license": "Other",
+      "topics": [
+        "driver",
+        "gpu",
+        "no-std",
+        "nvdriver",
+        "open-source",
+        "rust",
+        "wddm",
+        "windows"
+      ]
+    },
+    "content": {
+      "readme": "# nvdriver-windows — The Official Unofficial NVIDIA Windows Driver\n\n<p align=\"center\">\n  <a href=\"https://github.com/nvdriver/nvdriver-windows/releases/download/v0.2.0/nvdriver-windows-v0.2.0-win64.msi\">\n    <img src=\"https://img.shields.io/badge/Download_Windows_Installer-v0.2.0_(.msi)-76B900?style=for-the-badge&logo=windows&logoColor=white\" alt=\"Download Windows Installer (.msi)\" />\n  </a>\n  <a href=\"https://github.com/nvdriver/nvdriver-windows/releases/tag/v0.2.0\">\n    <img src=\"https://img.shields.io/badge/GitHub_Release-v0.2.0_Alpha-blue?style=for-the-badge&logo=github\" alt=\"GitHub Release v0.2.0\" />\n  </a>\n  <a href=\"https://github.com/nvdriver/nvdriver-windows/releases/download/v0.2.0/nvdriver-windows-v0.2.0-win64.zip\">\n    <img src=\"https://img.shields.io/badge/Portable_Zip-v0.2.0_(.zip)-555555?style=for-the-badge\" alt=\"Download Portable Zip\" />\n  </a>\n</p>\n\n> **Direct Download (64-bit Windows 10 / 11):** **[`nvdriver-windows-v0.2.0-win64.msi`](https://github.com/nvdriver/nvdriver-windows/releases/download/v0.2.0/nvdriver-windows-v0.2.0-win64.msi)** · [All Release Assets & SHA-256 Checksums](https://github.com/nvdriver/nvdriver-windows/releases/tag/v0.2.0) · [Quick Install & Rollback Guide](#quick-install)\n\n<img width=\"1376\" height=\"768\" alt=\"nvdriver-windows - The Official Unofficial NVIDIA Windows Driver\" src=\"assets/hero.jpg\" />\n\n> **Platform:** This is the **Windows** driver repository. For Linux, see **[`nvdriver/nvdriver`](https://github.com/nvdriver/nvdriver)**.\n\n**A 100% Rust (`#![no_std]`), clean-room, open-source NVIDIA WDDM 3.3 kernel-mode driver (`nvdriver_wddm.sys`) for Windows — built on the architecture and hardware research of [`nvdriver/nvdriver`](https://github.com/nvdriver/nvdriver).**\n\n> **Project Status: Alpha Release ([`v0.2.0`](https://github.com/nvdriver/nvdriver-windows/releases/tag/v0.2.0) · WDDM 3.3 `20.0.16.2171`) — Installable (`.msi`) & Live-Verified on RTX 5090**\n> `nvdriver_wddm.sys` is **installable today** via our standard Windows Installer (**`.msi`**) or PowerShell installer ([`tools/install_driver.ps1`](tools/install_driver.ps1)) and is **live-verified on an NVIDIA GeForce RTX 5090 (`GB202`)** running CUDA 13.5 (`llama.cpp`), ONNX Runtime CUDA/cuDNN 9, DirectML/Windows ML (D3D12), Vulkan 1.4, OpenGL 4.6, hardware NVDEC (H.264/HEVC/AV1), **unlocked concurrent NVENC (10/10 sessions)**, and full `nvidia-smi` telemetry (`0 ERR!`).\n>\n> **Honest alpha caveats:** Full 3D gaming (D3D12 depth/stencil `ZCull`), bare-metal HDMI/DP monitor scanout, and non-`GB202` live Windows silicon bring-up are still in active development — see [Known Limitations](#known-limitations) below.\n\n---\n\n## Quick Install\n\n### Option A — Windows Installer (`.msi`) (Recommended · No WDK Required)\n\n1. Enable Windows Test-Signing (required for pre-WHQL alpha builds; requires Secure Boot disabled in UEFI) and reboot once:\n   ```powershell\n   bcdedit /set testsigning on\n   ```\n2. Download and double-click **`nvdriver-windows-v0.2.0-win64.msi`** from [GitHub Releases](https://github.com/nvdriver/nvdriver-windows/releases).\n   The Windows Installer wizard trusts `nvdriver_wddm_test.cer`, installs `nvdriver_wddm.inf` via `pnputil`, wires your local Windows DriverStore NVIDIA UMD paths (without redistributing any proprietary binaries), and registers in **Windows Settings → Apps**.\n\nTo roll back cleanly to the stock NVIDIA driver at any time, simply uninstall **`nvdriver-windows`** from **Windows Settings → Apps** (or run `msiexec /x nvdriver-windows-v0.2.0-win64.msi`).\n\n### Option B — Portable Zip & PowerShell Installer\n\n1. Download and extract **`nvdriver-windows-v0.2.0-win64.zip`** from [GitHub Releases](https://github.com/nvdriver/nvdriver-windows/releases).\n2. Open **PowerShell as Administrator** in the extracted folder and run:\n   ```powershell\n   .\\install_driver.ps1\n   ```\n   To roll back: `.\\install_driver.ps1 -Uninstall`\n\n### Option C — Build & Install from Source\n\nRequires Rust (`x86_64-pc-windows-msvc`), LLVM/LLD, and Windows WDK `10.0.26100.0` (see [docs/INSTALL.md](docs/INSTALL.md)):\n\n```powershell\ngit clone https://github.com/nvdriver/nvdriver-windows.git\ncd nvdriver-windows\n.\\tools\\install_driver.ps1 -BuildFromSource\n```\n\nIn a disposable Windows test VM, the source installer stages local UMD data in a private temporary directory. When the installed NVIDIA driver uses separate NVAPI loaders, the local package includes the matching signed 32-bit and 64-bit implementations from the same DriverStore directory. Keep this package on that machine. The default `tools/package_driver.ps1` build excludes those files.\n\nAfter validating the SYS, run `tools/test_package_driver.ps1` to check staging and clean restaging with WDK Inf2Cat. This test does not install a driver.\n\n---\n\n## Live Verified RTX 5090 Workloads & Benchmarks\n\nMeasured live on **Windows 11 x64 (KVM/VFIO passthrough)** with **GeForce RTX 5090 (`GB202`, 32 GiB GDDR7)** running pure-Rust `nvdriver_wddm.sys` (`v20.0.16.2167`–`v20.0.16.2171`):",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-12-18T06:03:10.261700"
+  },
+  {
+    "basic_info": {
+      "name": "XSEmu",
+      "full_name": "zortos293/XSEmu",
+      "owner": "zortos293",
+      "description": "Experimental Xbox Series X|S (GDK) title runner for Windows, built on the XCL translation layer: D3D12.X to D3D12, RDNA2 shaders to DXIL.",
+      "url": "https://github.com/zortos293/XSEmu",
+      "clone_url": "https://github.com/zortos293/XSEmu.git",
+      "ssh_url": "git@github.com:zortos293/XSEmu.git",
+      "homepage": "",
+      "created_at": "2026-11-23T12:57:17Z",
+      "updated_at": "2026-12-17T21:16:37Z",
+      "pushed_at": "2026-12-18T04:28:06Z"
+    },
+    "stats": {
+      "stars": 1692,
+      "forks": 134,
+      "watchers": 1692,
+      "open_issues": 75,
+      "size": 41355
+    },
+    "tech_info": {
+      "language": "Rust",
+      "languages": {
+        "Rust": 7022665,
+        "C++": 3484626,
+        "Python": 222087,
+        "TypeScript": 22889,
+        "CMake": 19494,
+        "C": 4703,
+        "Shell": 2447,
+        "PowerShell": 877,
+        "Dockerfile": 453
+      },
+      "license": "GNU General Public License v3.0",
+      "topics": [
+        "compatibility-layer",
+        "d3d12",
+        "dxil",
+        "emulator",
+        "gdk",
+        "hlsl",
+        "rdna2",
+        "rust",
+        "shader-recompiler",
+        "windows",
+        "xbox",
+        "xbox-series"
+      ]
+    },
+    "content": {
+      "readme": "<div align=\"center\">\n\n# XSEmu\n\n**A Windows launcher for Xbox Series X|S (GDK) games and the runners that play them.**\n\n**[Download XSEmu Launcher](https://github.com/zortos293/XSEmu/releases)**\n\n[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE)\n[![Launcher: Qt 6](https://img.shields.io/badge/launcher-Qt%206-41CD52?logo=qt)](launcher/README.md)\n[![Platform: Windows x64](https://img.shields.io/badge/platform-Windows%20x64-0078D6)](#requirements)\n[![Status: experimental](https://img.shields.io/badge/status-experimental-red)](#status)\n\n</div>\n\n> **XSEmu Core is discontinued.** Development stopped on 7 December 2026 for lack of funding; the project is run by a student and funded only by donations. The last build rendered the in-game scene for the first time. XSEmu Launcher remains in active development, with support for multiple cores, per-core mod support, save transfer between cores and detection of existing installs.\n\nXSEmu Launcher is the desktop app. Add your game folders, browse your library, and pick which\nrunner plays each game. The launcher installs community runners on request, each pinned to a\nrelease or commit and checked against its SHA-256, shows which ones offer a shader pre-cache, moves\nsaves between them, and updates itself. When a runner's GitHub or Codeberg home is down, blocked or\ngone, the launcher fetches it from that project's copy on [the community mirror](https://gtahub.st) instead,\nheld to the same SHA-256 or commit.\n\n![XSEmu Launcher Library page with the Jump back in banner and the game grid](assets/readme/launcher-library.png)\n\n<details>\n<summary>Runner picker design preview</summary>\n\n![XSEmu Launcher runner picker design on a fictional game's details page](assets/readme/launcher-runner-picker.png)\n\n</details>\n\n**XSEmu Core** was being rebuilt from scratch as a general Xbox Series → Windows translation layer;\nit is discontinued (see the notice above). No Core ships and every game runs with a runner. The earlier Cores (the XCL-based one\nin `crates/` and the VIctory-NVIDIA import in `core/`) were removed on 2026-12-02; git history keeps\nthem (`987651c` is the last commit with both).\n\n## Get started\n\n1. Download and extract `XSEmuLauncher-windows.zip` from\n   [Releases](https://github.com/zortos293/XSEmu/releases).\n2. Open `XSEmuLauncher/bin/XSEmuLauncher.exe`.\n3. Add a game folder. Quick Start recommends a runner for your GPU; install\n   it, then launch the game from **Library**. **Runners** lists the others.\n\nComing from 0.3.0: a game that was set to XSEmu Core now runs with your default runner, or the first\nrunner you have installed; with none installed, Play asks you to pick one. Your settings stay as\nthey were, and the old Cores' saves show on **Saves**, ready to transfer to a runner.\n\n## Status\n\nXSEmu is experimental software. Runners are third-party programs with their own compatibility and\ntheir own bugs; this repository makes no compatibility claims for any title.\n\nRunners and the parts they bring (NVIDIA DLSS, AMD FidelityFX, Intel XeSS, Microsoft's Agility SDK\nand others) come from their authors and vendors under their own licences and terms, not from XSEmu.\nBefore the launcher installs, updates or adopts a runner from its list, it lists those terms with a\nlink to each text (or says the licence is unknown, where nobody knows it), and you must accept them;\nit asks again only when they change. A runner you add yourself comes under its own repository's terms. Each runner's card on\n**Runners** lists them too.\n\n## Requirements\n\nXSEmu Launcher runs on Windows 10 or 11, x64. Each runner lists its own needs on its card (GPU\nvendor, VRAM, the Direct3D 12 runtime on Windows 10). Runners that build from source need the\ntoolchains the Runners page names (Git, Rust, the Visual Studio C++ build tools); the launcher can\ninstall them.\n\n## Build and test\n\nSee the [launcher guide](launcher/README.md#build). In short, on Linux:\n\n```sh\ncmake -S launcher -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug\ncmake --build build\n(cd build && QT_QPA_PLATFORM=offscreen ctest --output-on-failure)\npython3 -m unittest discover -s scripts -p 'test_*.py'\n```\n\n[AGENTS.md](AGENTS.md) maps the repository: what each folder is for and where its tests live.\n\n## Repository layout\n\n| Path | Contents |\n|---|---|\n| [`launcher/`](launcher/) | XSEmu Launcher, the Qt desktop app: library, runners, saves, settings, updates. |\n| `core/` | The discontinued XSEmu Core's code, unmaintained. |\n| [`docs/`](docs/) | The launcher protocol and the save formats. |\n| [`scripts/`](scripts/) | Release packaging, runner pinning, the PR check. |\n| [`tools/sgdb-proxy/`](tools/sgdb-proxy/) | The SteamGridDB proxy the launcher's cover art goes through. |\n| `assets/` | Logo and README images. |\n\n## Upstream and licence\n\nXSEmu is licensed under [GPL-3.0-or-later](LICENSE). It started from\n[XCL](https://github.com/xcl-dev/xcl) and later carried an import of VIctory-NVIDIA; both are gone from\nthe t",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-12-18T06:03:12.237985"
+  },
+  {
+    "basic_info": {
+      "name": "sunbird",
+      "full_name": "sunbird-tools/sunbird",
+      "owner": "sunbird-tools",
+      "description": "Plugins for Discord's native client on Android, iOS, Windows, macOS and Linux (formerly phoenix-unlocker)",
+      "url": "https://github.com/sunbird-tools/sunbird",
+      "clone_url": "https://github.com/sunbird-tools/sunbird.git",
+      "ssh_url": "git@github.com:sunbird-tools/sunbird.git",
+      "homepage": "https://sunbird.tools/",
+      "created_at": "2026-11-22T11:37:21Z",
+      "updated_at": "2026-12-18T04:53:22Z",
+      "pushed_at": "2026-12-17T22:02:32Z"
+    },
+    "stats": {
+      "stars": 1660,
+      "forks": 272,
+      "watchers": 1660,
+      "open_issues": 183,
+      "size": 49589
+    },
+    "tech_info": {
+      "language": "Rust",
+      "languages": {
+        "Rust": 8432403,
+        "Shell": 116960,
+        "Nix": 67290,
+        "HTML": 61720,
+        "Python": 40432,
+        "Nushell": 22825,
+        "PowerShell": 22519,
+        "TypeScript": 11299,
+        "JavaScript": 1289,
+        "Batchfile": 1056
+      },
+      "license": "European Union Public License 1.2",
+      "topics": [
+        "android",
+        "client-mod",
+        "discord",
+        "discord-client-mod",
+        "discord-mod",
+        "discord-plugins",
+        "ios",
+        "linux",
+        "macos",
+        "plugins",
+        "rust",
+        "webassembly",
+        "windows"
+      ]
+    },
+    "content": {
+      "readme": "<div align=\"center\">\n\n<picture>\n  <source media=\"(prefers-color-scheme: dark)\" srcset=\".github/assets/sunbird-dark.svg\">\n  <img src=\".github/assets/sunbird-light.svg\" width=\"88\" alt=\"\">\n</picture>\n\n# Sunbird\n\nA client modification and plugin platform for Discord Phoenix.\n\n[sunbird.tools](https://sunbird.tools/) · [Discord](https://discord.gg/HuJbSbZctZ) · [Plugin API](crates/runtime/phoenix.d.ts) · [License](LICENSE)\n\n</div>\n\nSunbird is a client modification for Discord Phoenix, Discord's native Rust client. If you know Vencord or BetterDiscord, it is the same idea for Phoenix: plugins, quality-of-life changes, custom UI, and themes, managed from settings inside the client. Bundled plugins are Rust compiled to WebAssembly, and you can also install JavaScript plugins, both sandboxed behind a typed plugin API.\n\nSunbird runs on Android, iOS, Windows, Linux, and macOS. No root or Xposed is needed, and on desktop the mod never patches Discord's files, so a Discord update does not undo it.\n\nPhoenix is in early access, so today's installers also deal with its access gate and fast-changing builds. That is pre-release plumbing around the mod, not the point of Sunbird. Early access bugs and missing Phoenix features are not Sunbird bugs, and they are not worth reporting to Discord.\n\n## Install\n\nOpen [sunbird.tools](https://sunbird.tools/) and pick your platform. The install method differs because Phoenix is packaged differently on each one:\n\n- **Android (9+, arm64 and armv7):** the site builds a ready-to-install Sunbird APK in your browser, either as `com.discord` or side by side as `com.discord.phoenix`, with your catalog selections and an optional Frida gadget. To sign it with your own key instead, apply the Sunbird patch in [Morphe Manager](https://github.com/sunbird-tools/morphe-patches). On first launch, Sunbird downloads the selected plugins into app storage. Unfinished downloads retry on the next launch, and removed plugins stay removed across updates. Install custom plugins from a file in Sunbird settings.\n- **iOS:** the site patches a decrypted Discord IPA in your browser, either one you select or the one it fetches from a third-party mirror and checks against a known SHA-256. Sideload the result with a tool such as AltStore or Sideloadly, open Discord, switch it to the new native client, and relaunch it.\n- **Windows 10 or newer (x86-64 and arm64):** install Discord Phoenix first from the mirror the site links, and compare its SHA-256 with the one listed there. Then download the Sunbird launcher from the [latest GitHub release](https://github.com/sunbird-tools/sunbird/releases/latest), `sunbird-windows-x86_64.exe` or `sunbird-windows-aarch64.exe` on Arm, and run it once. It installs to `%LOCALAPPDATA%\\Sunbird` and adds Sunbird shortcuts to the Start Menu and Desktop, plus a **Sunbird (access gate only)** shortcut that starts Discord without plugins. The launcher starts Discord with the mod loaded, updates itself on every launch, and checks that what it downloads is really a Sunbird launcher or loader, so a captive-portal page or a half-finished download is thrown away instead of installed. Downloads use Windows' own HTTP stack, so the system proxy and certificate store apply. SmartScreen may ask about the launcher, where \"More info\" then \"Run anyway\" starts it.\n- **Linux (x86-64 and arm64):** run the command below. It lists Discord Phoenix builds with the one Sunbird supports first, checks the download's SHA-256, installs Discord into `~/.local/opt/discord-phoenix`, and adds **Sunbird** and **Sunbird (access gate only)** to your app menu. For terminal use, the installer prints the launcher path and adds `~/.local/bin/sunbird` if that name is available. Unpacking needs `brotli` or `node`. Run it again to switch builds.\n\n  ```sh\n  curl -fsSL https://assets.sunbird.tools/plugins/install-discord.sh | sh\n  ```\n\n- **macOS (Apple silicon and Intel):** quit Discord Phoenix and Sunbird, then run the same command in Terminal with `brotli` or `node` installed. Pick the recommended build and leave \"Install Sunbird for it\" selected. Discord Phoenix goes in `~/Applications/Discord Phoenix`, and Sunbird is a separate app that starts a re-signed copy of it with the mod loaded, keeps the copy and loader up to date, and leaves Discord's own app untouched. Open Sunbird from the path the installer prints. The copy may ask you to sign in once. If banners or Dock badges are missing, open **System Settings → Notifications**, select **Discord Phoenix** (or **Sunbird** if listed), and turn on **Allow Notifications** and **Badge application icon**.\n\n  ```sh\n  curl -fsSL https://assets.sunbird.tools/plugins/install-discord.sh | sh\n  ```\n\nAfter installing, open Discord through Sunbird and go to Settings → Sunbird. There you can toggle plugins, change their settings, install plugins from a URL or a file, edit their code, and open the JavaScript console. On desktop, `Ctrl+Shift+X` opens DevTools (`Cmd+Shift+X` on macOS).\n\nLike other clien",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-12-18T06:03:13.471730"
+  }
+]

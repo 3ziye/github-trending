@@ -1,0 +1,60 @@
+<div align="center">
+
+<img src="media-kit/web/mark.svg" width="78" height="78" alt="">
+
+# HarmoChrono
+
+**Clean speech, separate vocals from music, or keep one speaker in a conversation.**
+
+[![Chrome Web Store](https://img.shields.io/badge/Chrome%20Web%20Store-HarmoChrono%20Studio-4285F4?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/harmochrono-studio/dilhgkbapjljgpadfolobihahlikcnih)
+[![Live Browser Demo](https://img.shields.io/badge/Live%20Demo-WebGPU%20%2F%20WASM%20Space-10b981?logo=huggingface)](https://huggingface.co/spaces/VoVanPhuc/HarmoChrono-WebGPU)
+[![Hugging Face Weights](https://img.shields.io/badge/Hugging%20Face-HarmoChrono-f59e0b?logo=huggingface)](https://huggingface.co/VoVanPhuc/HarmoChrono)
+[![Code License](https://img.shields.io/badge/Code%20License-Apache%202.0-blue.svg)](LICENSE)
+[![Weights License](https://img.shields.io/badge/Research%20Weights-CC--BY--NC--SA--4.0-orange.svg)](WEIGHTS_LICENSE.md)
+[![Python](https://img.shields.io/badge/Python-3.10%2B-3776ab.svg)](pyproject.toml)
+
+**[Install Chrome Extension](https://chromewebstore.google.com/detail/harmochrono-studio/dilhgkbapjljgpadfolobihahlikcnih)** · **[Try Studio in your browser](https://huggingface.co/spaces/VoVanPhuc/HarmoChrono-WebGPU)** · [Python quick start](#python-quick-start) · [Core ML for Apple devices](integrations/coreml/README.md) · [Benchmarks](docs/BENCHMARKS.md)
+
+[![Play the 1:08 HarmoChrono Studio demo with Voice Clean, Voice Lock and Music Splitter.](media-kit/preview.png)](https://cdn.jsdelivr.net/gh/vovanphuc/HarmoChrono@2207c399edbf818e5782fa1e91decdc3b2c8cbbb/media-kit/demo.mp4)
+
+[Watch the 1:08 demo](https://cdn.jsdelivr.net/gh/vovanphuc/HarmoChrono@2207c399edbf818e5782fa1e91decdc3b2c8cbbb/media-kit/demo.mp4) · [Samples](media-kit/README.md#hugging-face-samples)
+
+</div>
+
+## HarmoChrono Studio
+
+Install **[HarmoChrono Studio on the Chrome Web Store](https://chromewebstore.google.com/detail/harmochrono-studio/dilhgkbapjljgpadfolobihahlikcnih)** ([extension docs & build from source](chrome_extension/README.md)) to process any playing tab, or open the [browser demo](https://huggingface.co/spaces/VoVanPhuc/HarmoChrono-WebGPU) to hear **20 examples** and process your own files. Audio stays on your device. The browser demo and unpacked extension from this checkout download [v1.2 model weights](https://huggingface.co/VoVanPhuc/HarmoChrono/tree/56cf885996d29225df2b32ec8c1c0933cf729915) on demand and run them locally with WebGPU or WebAssembly. The Chrome Web Store still serves Studio 1.1.0, which uses the earlier Voice Lock weights and processes the first 60 seconds of a file.
+
+| Tool | What you can do | Audio |
+|---|---|---|
+| **Voice Clean** | Reduce background noise on calls or isolate speech for transcription. | 48 or 16 kHz mono |
+| **Music Splitter** | Solo the vocals, play the backing track, or adjust both levels for karaoke. | 48 kHz stereo |
+| **Voice Lock** | Give Studio a short voice sample to keep or mute that speaker during overlapping speech. | 16 kHz mono |
+
+In Chrome, use **Hold to hear original** for an instant comparison or replay the last five seconds. In **Files**, process a song or recording of up to 10 minutes, compare tracks and export WAVs. The browser demo also supports microphone recordings.
+
+## Python quick start
+
+The [Python SDK](https://pypi.org/project/harmochrono/) runs all nine presets locally without PyTorch. Upgrade to 1.2.0 or later for the new speech enhancement presets, Music Splitter and Voice Lock.
+
+```bash
+python -m pip install --upgrade "harmochrono>=1.2.0"
+harmochrono clean noisy.wav clean.wav --model se_base_48k
+harmochrono separate song.wav --output-dir stems/
+harmochrono lock meeting.wav speaker.wav --reference voice.wav --mode keep
+```
+
+Use `harmochrono models` to list presets and `harmochrono bench --model sep_base_48k --device cpu` to measure your device.
+
+For LiveKit Agents, install the [LiveKit plugin](https://pypi.org/project/livekit-plugins-harmochrono/) with `python -m pip install --upgrade "livekit-plugins-harmochrono>=1.2.0"`. It includes the SDK and supports speech enhancement and Voice Lock.
+
+[Python examples](docs/USAGE.md#music-and-speaker-selection) · [Streaming API](docs/STREAMING.md) · [CLI and GPU examples](docs/USAGE.md) · [Pipecat](integrations/pipecat/harmochrono_filter.py) · [LiveKit Agents](integrations/livekit/livekit-plugins-harmochrono/README.md) · [Microphone example](examples/stream_microphone.py)
+
+## Performance at a glance
+
+| Task | Measured result | Test conditions |
+|---|---|---|
+| Voice isolation | **5.68 ms** median per 10 ms hop | Base 48 kHz, INT8, 4 CPU threads |
+| Voice Clean | **0.651 RTF** · **7.15 ms** p95 per hop | 48 kHz, Chrome 144, RTX 3060, WebGPU FP32, 60 s |
+| Music Splitter | **7.30 dB** vocals · **14.00 dB** backing | Base, median cSDR on 50 MUSDB18-HQ test songs |
+| Voice Lock | **6.12 dB** Vietnamese · **7.68 dB** multilingual | Mean Keep and Mute SI-SDR on 226 ViMD and 328 MLS two-speaker mi

@@ -1,0 +1,979 @@
+[
+  {
+    "basic_info": {
+      "name": "AI-IAM",
+      "full_name": "huizhi-ai/AI-IAM",
+      "owner": "huizhi-ai",
+      "description": "Enterprise Identity, RBAC & Gateway Governance for Humans and AI Agents (OIDC/JWT, Token Exchange, sk_live Keys, APISIX & MCP Gateway)",
+      "url": "https://github.com/huizhi-ai/AI-IAM",
+      "clone_url": "https://github.com/huizhi-ai/AI-IAM.git",
+      "ssh_url": "git@github.com:huizhi-ai/AI-IAM.git",
+      "homepage": "https://github.com/huizhi-ai",
+      "created_at": "2026-12-16T08:59:17Z",
+      "updated_at": "2026-12-30T05:41:20Z",
+      "pushed_at": "2026-12-30T03:14:28Z"
+    },
+    "stats": {
+      "stars": 1196,
+      "forks": 45,
+      "watchers": 1196,
+      "open_issues": 15,
+      "size": 2386
+    },
+    "tech_info": {
+      "language": "Java",
+      "languages": {
+        "Java": 2012228,
+        "Vue": 401061,
+        "JavaScript": 122665,
+        "Shell": 65228,
+        "CSS": 6246,
+        "Python": 3003,
+        "HTML": 2385,
+        "Dockerfile": 1744,
+        "Makefile": 1170
+      },
+      "license": "MIT License",
+      "topics": [
+        "ai-agent",
+        "apisix",
+        "iam",
+        "litellm",
+        "mcp",
+        "oauth2",
+        "oidc",
+        "rbac",
+        "spring-boot",
+        "vue3"
+      ]
+    },
+    "content": {
+      "readme": "<div align=\"center\">\n\n# AI IAM\n\n**Enterprise Identity, RBAC & Gateway Governance for Humans and AI Agents**\n\nEnglish | [简体中文](README.zh-CN.md)\n\n<sub>Created & maintained by <b>HuiZhi AI Lab</b> (<a href=\"https://github.com/huizhi-ai\">@HuiZhi AI Lab</a>) \n\n<sub>OpenSource Initiator <b>Zhenyu Su</b> (<a href=\"https://github.com/suzhenyu-aj\">@Zhenyu Su</a>) \n\n\n[![CI](https://github.com/huizhi-ai/AI-IAM/actions/workflows/ci.yml/badge.svg)](https://github.com/huizhi-ai/AI-IAM/actions/workflows/ci.yml)\n[![CodeQL](https://github.com/huizhi-ai/AI-IAM/actions/workflows/codeql.yml/badge.svg)](https://github.com/huizhi-ai/AI-IAM/actions/workflows/codeql.yml)\n[![Release](https://img.shields.io/github/v/release/huizhi-ai/AI-IAM?display_name=tag)](https://github.com/huizhi-ai/AI-IAM/releases/latest)\n[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)\n[![Java 17](https://img.shields.io/badge/Java-17-orange.svg)](pom.xml)\n[![Spring Boot 3.5](https://img.shields.io/badge/Spring%20Boot-3.5-6DB33F.svg)](pom.xml)\n[![Vue 3](https://img.shields.io/badge/Vue-3-4FC08D.svg)](web/package.json)\n\n[![GitHub Stars](https://img.shields.io/github/stars/huizhi-ai/AI-IAM?style=social)](https://github.com/huizhi-ai/AI-IAM/stargazers)\n[![GitHub Forks](https://img.shields.io/github/forks/huizhi-ai/AI-IAM?style=social)](https://github.com/huizhi-ai/AI-IAM/forks)\n[![Contributors](https://img.shields.io/github/contributors/huizhi-ai/AI-IAM)](https://github.com/huizhi-ai/AI-IAM/graphs/contributors)\n[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)\n\nSelf-hosted, multi-tenant IAM platform built with **Java 17**, **Spring Boot 3.5**, **PostgreSQL + Flyway**, **Vue 3**, **Apache APISIX**, and an auditable **MCP Gateway** (`2025-03-26` Streamable HTTP + `2024-11-05` SSE).\n\n</div>\n\n---\n\n<p align=\"center\">\n  <img src=\"docs/images/overview.png\" alt=\"AI-IAM Admin Console Overview\" width=\"100%\" />\n</p>\n\n<details>\n<summary><b>📑 Table of Contents</b></summary>\n\n- [Why AI-IAM?](#why-ai-iam)\n- [Architecture](#architecture)\n- [Core Capabilities](#core-capabilities)\n- [Key Concepts](#key-concepts)\n- [Quick Start](#quick-start)\n- [Roadmap](#roadmap)\n- [Repository Structure](#repository-structure)\n- [Gateway Audiences & Seeded Scopes](#gateway-audiences--seeded-scopes)\n- [FAQ](#faq)\n- [Documentation & Community](#documentation--community)\n- [Contributing](#contributing)\n- [Star History](#star-history)\n- [Contributors](#contributors)\n- [License](#license)\n\n</details>\n\n**AI-IAM is an OAuth 2.0 (authorization code + PKCE) + multi-tenant isolation auth center built for AI agents.** Agents multiply faster than your permission model: sync a DingTalk org, create an AI IAM org, set agent permissions, compose permission bundles freely, manage users and access roles, and issue API keys — all in one place instead of scattering checks across menus, APIs and data.\n\n*One auth center, every agent.*\n\n## Why AI-IAM?\n\n\nTraditional IAM systems stop at human login (`aud=portal`). When teams connect LLMs, workflow orchestrators, or Model Context Protocol (MCP) tool servers, they often leak broad user sessions or hardcode static shared API keys.\n\n**AI IAM enforces strict audience isolation and least privilege across human sessions and autonomous AI agents:**\n\n| Capability | Traditional Human IAM | **AI-IAM** |\n| --- | --- | --- |\n| **Audience Isolation** | Single session token reused everywhere | `aud=portal` is rejected at AI & MCP gateways; requires explicit exchange |\n| **AI Agent Principals** | Treated as service accounts without delegation | First-class Agent entities with delegator attribution and `maxScopes` caps |\n| **Machine Credentials** | Long-lived wildcard bearer tokens | Single-audience `sk_live_...` keys (`ai` or `mcp` only), SHA-256 hashed at rest |\n| **Token Exchange** | Limited or manual custom glue | `POST /api/v1/auth/token/exchange` intersects requested scopes with live RBAC |\n| **MCP Governance** | Application-specific ad-hoc wrappers | Built-in `mcp-gateway` with scope-filtered `tools/list` and tool-call auditing |\n| **Edge Integration** | Manual JWT verification per service | Zero-trust APISIX `forward-auth` (`/api/v1/internal/forward-auth`) out of the box |\n\n\n---\n\n## Architecture\n\n```mermaid\nflowchart LR\n    H[\"Human User<br/>Browser / CLI\"] -->|\"POST /api/v1/auth/login\"| IAM[\"AI-IAM Core (:8010)<br/>Multi-Tenant RBAC · RS256 JWKS · Audit\"]\n    H -->|\"1. aud=portal JWT\"| EX[\"Token Exchange<br/>POST /api/v1/auth/token/exchange\"]\n    EX -->|\"2. Scoped aud=ai / aud=mcp\"| APISIX[\"Apache APISIX Edge<br/>forward-auth + rate limits\"]\n    A[\"Autonomous Agent / Script<br/>sk_live_... (single audience)\"] --> APISIX\n    WEB[\"Vue 3 Admin Console (:8011)\"] --> IAM\n\n    APISIX -->|\"Verify JWT / sk_live_ + scope\"| FA[\"/api/v1/internal/forward-auth\"]\n    FA --> IAM\n\n    APISIX -->|\"aud=ai, scope=ai.chat\"| LLM[\"LiteLLM / Model Upstream\"]\n    APISIX -->|\"aud=mcp, scope=agent.*\"| MCP[\"MCP Gateway (:8092)<br/>POST ",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-12-30T07:30:03.837168"
+  },
+  {
+    "basic_info": {
+      "name": "droidpod",
+      "full_name": "HyunSeob/droidpod",
+      "owner": "HyunSeob",
+      "description": "Give your AI agent a real phone. Turn a spare Android into a remote MCP server — one APK, no PC, no root.",
+      "url": "https://github.com/HyunSeob/droidpod",
+      "clone_url": "https://github.com/HyunSeob/droidpod.git",
+      "ssh_url": "git@github.com:HyunSeob/droidpod.git",
+      "homepage": "https://hyunseob.github.io/droidpod/",
+      "created_at": "2026-12-10T03:10:12Z",
+      "updated_at": "2026-12-30T07:22:17Z",
+      "pushed_at": "2026-12-30T07:12:07Z"
+    },
+    "stats": {
+      "stars": 1142,
+      "forks": 175,
+      "watchers": 1142,
+      "open_issues": 9,
+      "size": 9336
+    },
+    "tech_info": {
+      "language": "Java",
+      "languages": {
+        "Java": 3177364,
+        "Go": 1310189,
+        "JavaScript": 111188,
+        "Python": 84665,
+        "Shell": 15435,
+        "CSS": 9309,
+        "HTML": 5779,
+        "TypeScript": 1738
+      },
+      "license": "MIT License",
+      "topics": [
+        "accessibility",
+        "ai-agent",
+        "ai-agents",
+        "android",
+        "android-automation",
+        "mcp",
+        "mcp-server",
+        "model-context-protocol",
+        "oauth2",
+        "remote-mcp",
+        "self-hosted",
+        "streamable-http",
+        "tailscale",
+        "tsnet"
+      ]
+    },
+    "content": {
+      "readme": "<p align=\"center\">\n  <img src=\"docs/assets/droidpod-icon.png\" width=\"96\" alt=\"DroidPod app icon\">\n</p>\n\n<h1 align=\"center\">DroidPod</h1>\n\n<p align=\"center\"><strong>Give your AI agent a real phone.</strong><br>One APK. No PC. No root.</p>\n\n<p align=\"center\">\n  <a href=\"https://github.com/HyunSeob/droidpod/actions/workflows/ci.yml\"><img src=\"https://github.com/HyunSeob/droidpod/actions/workflows/ci.yml/badge.svg\" alt=\"CI\"></a>\n  <a href=\"https://github.com/HyunSeob/droidpod/releases\"><img src=\"https://img.shields.io/github/v/release/HyunSeob/droidpod?sort=semver\" alt=\"Release\"></a>\n  <a href=\"https://github.com/HyunSeob/droidpod/stargazers\"><img src=\"https://img.shields.io/github/stars/HyunSeob/droidpod\" alt=\"GitHub stars\"></a>\n  <a href=\"LICENSE\"><img src=\"https://img.shields.io/badge/license-MIT-blue.svg\" alt=\"License: MIT\"></a>\n  <img src=\"https://img.shields.io/badge/Android-9%2B%20%C2%B7%20arm64%20%2F%20armeabi--v7a%20%2F%20x86__64-3DDC84\" alt=\"Android 9+ arm64, armeabi-v7a and x86_64\">\n  <img src=\"https://img.shields.io/badge/MCP-Streamable%20HTTP%20%2B%20OAuth%202.0-8A2BE2\" alt=\"MCP Streamable HTTP + OAuth 2.0\">\n</p>\n\nTurn a spare Android phone into a remote MCP server. Your agent can open native apps,\nread the screen and reply to notifications.\n\n<p align=\"center\">\n  <a href=\"https://hyunseob.github.io/droidpod/install.html\"><strong>Install &amp; connect</strong></a> ·\n  <a href=\"https://hyunseob.github.io/droidpod/?scene=apps#stage\">Explore all three demos</a> ·\n  <a href=\"#documentation\">Documentation</a>\n</p>\n\n<p align=\"center\">\n  <a href=\"https://hyunseob.github.io/droidpod/?scene=apps#stage\"><img src=\"docs/assets/booking-demo.gif\" width=\"704\" alt=\"Simulated demo of an agent finding a dinner reservation and sharing the time, address and map in a WhatsApp family chat\"></a><br>\n  <em>Simulated demo · An agent finds a dinner reservation and shares it in a WhatsApp family chat.</em>\n</p>\n\n## What can it do?\n\nTry these prompts with a paired agent. The examples depend on the apps and accounts on your phone.\n\n| Ask your agent | What happens on Android |\n| --- | --- |\n| “What did I miss while I was away?” | The agent reads recent notifications and summarizes them. |\n| “Use the Open button on the report download.” | It checks the active notification and [sends the selected button](docs/tools.md#notification-buttons) without opening the shade. |\n| “Reply to Mina that I’ll be ten minutes late.” | It uses the notification’s inline reply if the app offers one. |\n| “Find tonight’s reservation and send the address to Family.” | It reads the booking, switches to the chat app and sends the details. |\n| “Compare the two coupons and show me the total before I order.” | It checks the cart and reports the discounted price. |\n| “Check my latest order on the shop's site.” | Opens it in the managed browser and asks you to take control if sign-in is needed. |\n| “Which calendar apps are installed?” | It searches the list of launchable apps without opening them. |\n\nFor event-driven workflows, a [notification webhook](docs/webhook.md) can forward new alerts\nfrom selected apps to your own endpoint.\n\nFor web tasks on Android 10+, the [managed browser](docs/tools.md#browser-tasks)\ncan keep working off screen. Agents use checked TypeScript through `run`.\nUse `help` for the current phone and browser APIs.\n\n## Why DroidPod?\n\nThe phone runs its own server. No USB debugging or computer needs to stay on.\nUse Public Funnel for cloud connectors or Tailnet Only for private access.\n\n## Quick start\n\nUse a **spare Android 9+ device (64-bit ARM, 32-bit ARM or `x86_64`)**, a [Tailscale account](https://tailscale.com)\nand a client that supports remote MCP over Streamable HTTP with OAuth.\nThe APK is about 200 MB. Use Wi-Fi and keep at least 500 MB free.\n\n> Review [what an agent can access](#security-and-privacy) before pairing.\n> Check [device compatibility](docs/troubleshooting.md#device-compatibility) if you use a custom ROM or an older phone.\n\n<p align=\"center\">\n  <a href=\"https://hyunseob.github.io/droidpod/install.html\"><img src=\"docs/assets/install-qr.png\" width=\"164\" alt=\"Scan on Android to install DroidPod\"></a><br>\n  <strong>Scan on Android to install</strong> · <a href=\"https://github.com/HyunSeob/droidpod/releases/latest\">GitHub Releases</a>\n</p>\n\n1. **Install the APK.** Scan the QR code or open [Install & connect](https://hyunseob.github.io/droidpod/install.html)\n   on the phone. For `x86_64`, choose the `-x86_64.apk` file when you [download the APK and checksums](https://github.com/HyunSeob/droidpod/releases/latest).\n2. **Complete the in-app checks.** Allow notifications, Accessibility and notification access,\n   then exempt DroidPod from battery optimization. On Android 13+, you may need\n   **App info → ⋮ → Allow restricted settings** first.\n3. **Sign in to Tailscale.** Enable MagicDNS and HTTPS certificates. For a cloud connector,\n   also enable **Public Funnel** in your tailnet policy. If the client runs inside your tailnet,\n   ",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-12-30T07:30:05.178888"
+  },
+  {
+    "basic_info": {
+      "name": "phonelink",
+      "full_name": "shellus/phonelink",
+      "owner": "shellus",
+      "description": "把备用安卓机变成主力机里的第二部手机：客户端锁屏来电与网页双向通话、收发短信、远程切换 eSIM。Self-hosted Android calls, SMS & eSIM switching over WebRTC.",
+      "url": "https://github.com/shellus/phonelink",
+      "clone_url": "https://github.com/shellus/phonelink.git",
+      "ssh_url": "git@github.com:shellus/phonelink.git",
+      "homepage": null,
+      "created_at": "2026-12-18T23:54:43Z",
+      "updated_at": "2026-12-30T07:09:56Z",
+      "pushed_at": "2026-12-27T16:05:34Z"
+    },
+    "stats": {
+      "stars": 842,
+      "forks": 159,
+      "watchers": 842,
+      "open_issues": 4,
+      "size": 6184
+    },
+    "tech_info": {
+      "language": "Java",
+      "languages": {
+        "Java": 372373,
+        "JavaScript": 343377,
+        "TypeScript": 155836,
+        "CSS": 21082,
+        "Shell": 2007,
+        "Python": 1465,
+        "Dockerfile": 1033,
+        "HTML": 662,
+        "AIDL": 439
+      },
+      "license": "MIT License",
+      "topics": [
+        "android",
+        "esim",
+        "pwa",
+        "self-hosted",
+        "sms",
+        "webrtc"
+      ]
+    },
+    "content": {
+      "readme": "# PhoneLink\n\n**把备用机上的手机卡，变成主力机里随时可用的第二部手机。**\n\n国内号、海外号、多张 eSIM 插在家里一台备用 Android 手机上，主力机装一个 PhoneLink 客户端，在任何网络下都能用这些号码接打电话、收发短信。来电时锁屏全屏响铃，接起来就是正常通话；验证码短信到了点一下就复制；要用哪个 eSIM 号，远程切过去即可。\n\n服务端、托管端、客户端全部自建，不依赖第三方转发服务、FCM 推送或 `ntfy`。\n\n<p align=\"center\">\n  <img src=\"./docs/architecture.svg\" width=\"100%\" alt=\"PhoneLink 全链路自托管架构图\" />\n</p>\n\n<p align=\"center\">\n  <img src=\"./docs/screenshots/demo-call.gif\" width=\"240\" alt=\"来电接听、免提与挂断\" />\n  &nbsp;\n  <img src=\"./docs/screenshots/demo-sms.gif\" width=\"240\" alt=\"验证码短信到达、复制与回复\" />\n  &nbsp;\n  <img src=\"./docs/screenshots/demo-esim-switch.gif\" width=\"240\" alt=\"远程切换 eSIM\" />\n</p>\n<p align=\"center\"><sub>来电接听 · 免提 · 挂断　｜　验证码到达即复制 · 会话内回复　｜　远程切换 eSIM（2 倍速）</sub></p>\n\n## 能做什么\n\n### 用备用机的号码打真电话\n\n不是“来电提醒”，而是真正的双向通话：对方打进备用机的号码，主力机响铃、接听、说话，和用本机打电话一样；也可以在主力机上选好卡直接拨出。\n\n- 语音走公网 WebRTC/Opus，经自建 coturn 中继，5G、Wi-Fi、外地都能用。\n- 托管端在系统层采集和注入通话音轨（`AudioPolicyRoute` / `INCALL_MUSIC`），对方听到的就是普通手机通话。\n- 按 `TelephonyRegistry` 精确通话状态控制麦克风，对方真正接通前不开麦；音频全程不落盘。\n- 通话中可切换听筒/免提、静音；挂断后音频模式立即复位，不会压低后续铃声和短信提示音。\n\n### 锁屏也能接到来电\n\n客户端常驻一条前台通知维持 WSS 长连接（25 秒心跳、网络切换与链路变化主动防抖重连、Doze 休眠闹钟唤醒重连、15 分钟系统 `JobScheduler` 自愈看门狗、亮屏/解锁通知自愈），实测日常耗电只增加约 1%～3%。\n\n- 锁屏时亮屏弹出**全屏来电界面并外放响铃**，解锁状态下顶部横幅弹出；\n- 点击短信通知直达对应会话，点击来电通知直接接听；\n- 内置 Android 全品牌保活引导（自动识别小米 HyperOS/MIUI、华为 HarmonyOS/EMUI、荣耀 MagicOS、OPPO/一加/realme ColorOS、vivo/iQOO OriginOS、三星 One UI、魅族 Flyme 与原生 Android，直达对应省电策略、自启动/后台管理、锁屏/悬浮窗与全屏通知设置，并核验电池无限制、小米 `MILLET_NO_RESTRICT_APP` 与系统后台限制状态），展示 Android 11+ 历史退出原因诊断，并提供“5 秒后触发锁屏来电”自测按钮。\n\n### 一台备用机，管多张卡\n\n- 实体卡与 eSIM 混用，每张卡都有自己的号码、信号格数 / dBm、蜂窝制式、IMS 与 Wi-Fi Calling 状态；托管机电量和充电状态一并上报。\n- **远程切换 eSIM**：在主力机上点“切换”，托管机自动亮屏、通过 SIM 卡 STK 菜单启用目标配置、切完息屏，并核实目标 ICCID 已激活、网络已注册后才报告成功。\n- 每条短信和通话都记录当时使用的本机号码；未激活的卡禁止发信和拨号，避免静默换成另一张卡发送或拨出、产生意外扣费。\n- 支持多台托管机（多线路），数据、接口与实时事件按线路完全隔离。\n\n### 像原生 App 一样顺手\n\n- 底部四个 Tab：电话 / 短信 / 通话 / 设置；单层页头，无双顶栏。\n- 短信按号码聚合成会话，验证码自动识别为胶囊，一点即复制。\n- 会话、写短信、编辑号码等二级页都写入历史记录，系统返回键行为符合预期。\n- 浅色 / 深色主题，与 Android 状态栏同步；设置页内检查更新、一键下载新版客户端。\n\n## 界面预览\n\n| 拨号 | 短信会话 | 对话详情 | 通话记录 | 设备与 SIM |\n| :---: | :---: | :---: | :---: | :---: |\n| <img src=\"./docs/screenshots/dialer.png\" width=\"160\" alt=\"拨号\" /> | <img src=\"./docs/screenshots/sms-list.png\" width=\"160\" alt=\"短信会话\" /> | <img src=\"./docs/screenshots/sms-thread.png\" width=\"160\" alt=\"对话详情\" /> | <img src=\"./docs/screenshots/calls.png\" width=\"160\" alt=\"通话记录\" /> | <img src=\"./docs/screenshots/settings.png\" width=\"160\" alt=\"设备与 SIM\" /> |\n| <img src=\"./docs/screenshots/dialer-dark.png\" width=\"160\" alt=\"拨号（深色）\" /> | <img src=\"./docs/screenshots/sms-list-dark.png\" width=\"160\" alt=\"短信会话（深色）\" /> | <img src=\"./docs/screenshots/sms-thread-dark.png\" width=\"160\" alt=\"对话详情（深色）\" /> | <img src=\"./docs/screenshots/calls-dark.png\" width=\"160\" alt=\"通话记录（深色）\" /> | <img src=\"./docs/screenshots/settings-dark.png\" width=\"160\" alt=\"设备与 SIM（深色）\" /> |\n\n> 截图与动图均为脱敏演示数据，由 `scripts/capture-readme-media.mjs` 生成。锁屏全屏来电为 Android 原生界面，未包含在浏览器录制中。\n\n## 仓库结构\n\n```text\nserver/            Node.js 服务端（ESM + node:sqlite + ws + @roamhq/wrtc）\nsrc/               React 19 + Vite PWA 前端（单层页头 + 四 Tab 原生移动交互、全屏二级页、深浅色主题）\nhost/              Android 托管 APK Gradle 工程（app.phonelink.host，插卡备用机特权进程）\nclient/            Android 主力机保活壳 APK Gradle 工程（app.phonelink.client，WSS 保活 + 锁屏来电 + WebView 桥接）\nbridge/telephony/  托管 APK 特权进程复用的 Android 精确信令与通话音频逻辑\nscripts/           host/client APK 构建、有线激活、ABI 校验、无 SIM TURN 双向媒体验证与 README 演示素材录制脚本\ndeploy/            Docker Compose 部署模板与 systemd 服务单元模板（根目录 Dockerfile 构建服务端镜像）\ntests/             Node 后端/鉴权/多卡测试与 Java AudioPolicyRoute 单元测试\n```\n\n## 快速安装与配置（推荐：预构建镜像与安装包）\n\n无需安装 Node.js、JDK 或 Android SDK，直接使用 [GitHub Releases](https://github.com/shellus/phonelink/releases/latest) 的预构建安装包与 GHCR 多架构 Docker 镜像（`linux/amd64` + `linux/arm64`，已内置最新版客户端 APK）即可完成部署。\n\n### 1. 启动服务端（Docker Compose）\n\n```bash\nmkdir -p /opt/phonelink/config /opt/phonelink/data && cd /opt/phonelink\ncurl -fsSL https://raw.githubusercontent.com/shellus/phonelink/main/deploy/docker-compose.yml -o docker-compose.yml\ncurl -fsSL https://raw.githubusercontent.com/shellus/phonelink/main/config.example.yaml -o config/config.yaml\n# 编辑 config/config.yaml：填写真实 admin.password、auth.apiToken、telephony.iceServers 与 hosts[]，\n# 并将 server.host 改为 0.0.0.0、stateDbPath 改为 /data/phonelink.db\nchown -R 1000:1000 config data\ndocker compose pull && docker compose up -d\ncurl -fsS http://127.0.0.1:8080/health\n```\n\n- `config/` 需以目录挂载：将 `admin.password` 填为明文密码（UTF-8 不超过 72 字节）后启动，服务端会自动以 bcrypt cost 12 哈希原子写回原字段（保留注释与其他配置）；改密码同样改回明文后重启即可。\n- 网页登录默认下发 7 天 `HttpOnly` / `SameSite=Lax` / HTTPS `Secure` 会话 Cookie；原生客户端自动换取 365 天设备会话 Token。\n- TURN 中继（如 `coturn`）需要宿主机网络与 UDP 端口段，建议直接运行在宿主机，并将公网地址与凭据填入 `telephony.iceServers`。\n- 不使用容器时，也可参考 `deploy/phonelink.service` 以 systemd 运行。\n\n#### 配置 HTTPS 反向代理\n\n服务需要可从手机访问的域名与受信任的 HTTPS 证书。以下 Nginx 片段适用于直接接收客户端连接的 HTTPS `server` 块（网页与两个 WebSocket 路径共用同一域名）：\n\n```nginx\nlocation / {\n    proxy_pass http://127.0.0.1:8080;\n    proxy_http_version 1.1;\n    proxy_set_header Host $host;\n    proxy_set_header X-Forwarded-Proto $scheme;\n    proxy_set_header X-Forward",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-12-30T07:30:06.438544"
+  },
+  {
+    "basic_info": {
+      "name": "SIM-Air",
+      "full_name": "ken-0819/SIM-Air",
+      "owner": "ken-0819",
+      "description": "SIM Air（原 NRFR Pro）｜Android 双卡 SIM 国家码与运营商信息管理工具。支持 Shizuku 免 Root 或原生 Root，可按卡槽设置、还原配置并在重启后自动恢复。",
+      "url": "https://github.com/ken-0819/SIM-Air",
+      "clone_url": "https://github.com/ken-0819/SIM-Air.git",
+      "ssh_url": "git@github.com:ken-0819/SIM-Air.git",
+      "homepage": null,
+      "created_at": "2026-12-10T14:57:08Z",
+      "updated_at": "2026-12-30T07:24:43Z",
+      "pushed_at": "2026-12-19T06:38:46Z"
+    },
+    "stats": {
+      "stars": 432,
+      "forks": 12,
+      "watchers": 432,
+      "open_issues": 5,
+      "size": 943
+    },
+    "tech_info": {
+      "language": "Java",
+      "languages": {
+        "Java": 995534,
+        "Shell": 5301
+      },
+      "license": "Apache License 2.0",
+      "topics": [
+        "android",
+        "android-15",
+        "android-16",
+        "android-17",
+        "carrier-config",
+        "dual-sim",
+        "java",
+        "nrfr",
+        "root",
+        "shizuku",
+        "sim-air"
+      ]
+    },
+    "content": {
+      "readme": "<p align=\"center\">\n  <img src=\"res/mipmap-xxxhdpi/ic_launcher.png\" width=\"96\" alt=\"SIM Air 图标\">\n</p>\n<h1 align=\"center\">SIM Air</h1>\n<p align=\"center\">在 Android 上为每张 SIM 卡单独设置国家码和运营商信息。</p>\n<p align=\"center\">\n  <a href=\"https://github.com/ken-0819/SIM-Air/releases/latest\"><img alt=\"最新版本\" src=\"https://img.shields.io/github/v/release/ken-0819/SIM-Air?style=flat-square&amp;color=3289d5\"></a>\n  <img alt=\"Android 8.0+\" src=\"https://img.shields.io/badge/Android-8.0%2B-27855e?style=flat-square\">\n  <a href=\"LICENSE\"><img alt=\"Apache 2.0\" src=\"https://img.shields.io/badge/License-Apache--2.0-596675?style=flat-square\"></a>\n</p>\n<p align=\"center\">\n  <a href=\"https://github.com/ken-0819/SIM-Air/releases/download/v3.0.0/SIM-Air-3.0.0.apk\"><strong>下载 v3.0.0 APK</strong></a> ·\n  <a href=\"https://github.com/ken-0819/SIM-Air/releases\">全部版本</a> ·\n  <a href=\"https://github.com/ken-0819/SIM-Air/issues\">反馈问题</a>\n</p>\n\n## 从 NRFR Pro 迁移\n\nNRFR Pro 从 v3.0.0 起更名为 **SIM Air**。新版使用独立包名 `com.simair.app`，会作为新应用安装，旧版的设置、授权与备份不会自动迁移。\n\n1. 在旧版关闭「重启自动恢复」，对修改过的每个卡槽分别点击「还原」。\n2. 确认原始信息已恢复，再打开 SIM Air，重新授权并设置需要的卡槽。\n3. 确认新版正常工作后，可自行卸载旧版。请避免两款应用同时管理同一卡槽。\n\n## 第一次使用\n\n1. 从 [最新发行版](https://github.com/ken-0819/SIM-Air/releases/latest) 下载 APK 并安装。最低系统版本为 Android 8.0（API 26）。\n2. 选择一种授权方式。未 Root 的设备先启动 [Shizuku](https://github.com/RikkaApps/Shizuku)，再点击 SIM Air 顶部状态卡授权。已 Root 的设备可在「提权引擎」中选择「原生 Root」并授权。\n3. 选择 **SIM 1** 或 **SIM 2**，设置「国家 / 地区」和「目标运营商」。需要手动输入时，打开「自定义参数」。\n4. 点击「立即应用掩埋」，查看应用回读的结果。需要撤销时，选中对应卡槽，点击「还原」并确认。\n\n## 模式与限制\n\n| 选项 | 作用 |\n| --- | --- |\n| 兼容模式 | 调整国家码、运营商名称等信息，保留原始 MCC/MNC。关闭「深度无痕模式」即可使用。 |\n| 深度无痕模式 | 同时改写 MCC/MNC 和 CarrierId。可能影响移动网络，例如中国广电卡可能从 5G 降至 4G。 |\n| 重启自动恢复 | 设备重启后，等 Root 或 Shizuku 就绪再重新应用上次的设置。 |\n\nSIM Air 调整的是 Android 系统中的运营商配置。它不会更改公网 IP、GPS 位置或实际入网运营商。不同系统和基带的显示结果可能不同，状态栏有时仍会显示基站下发的名称。\n\n遇到问题时，请在 [Issues](https://github.com/ken-0819/SIM-Air/issues) 附上机型、系统版本、授权方式和复现步骤。分享日志或截图前，请遮挡手机号、ICCID 等个人信息。\n\n## 从源码构建\n\n准备 Bash、Python 3、JDK 17、Android SDK Platform 35 和 Build Tools。确保 `aapt2`、`d8`、`apksigner` 在 PATH 中。\n\n```bash\nexport ANDROID_JAR=\"$ANDROID_HOME/platforms/android-35/android.jar\"\nbash build.sh\n```\n\n首次构建时按提示设置本地签名密码，也可通过环境变量 `SIMAIR_STORE_PASS` 提供。请妥善保管自动生成的 `scripts/simair.jks`。安装包输出到 `dist/`，自行签名的版本无法直接覆盖官方签名的版本。\n\n## 来源与许可\n\nSIM Air 是受 Antkites 的 [Ackites/Nrfr](https://github.com/Ackites/Nrfr) 启发的非官方社区衍生项目，由 [@ken-0819](https://github.com/ken-0819) 独立维护。抖音搜索 **KeYanken**。\n\n本项目采用 [Apache License 2.0](LICENSE)。感谢 [Shizuku-API](https://github.com/RikkaApps/Shizuku-API) 和 [AndroidHiddenApiBypass](https://github.com/LSPosed/AndroidHiddenApiBypass)，第三方许可与改动说明见 [NOTICE](NOTICE)。\n",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-12-30T07:30:07.687928"
+  },
+  {
+    "basic_info": {
+      "name": "NiSA-Launcher",
+      "full_name": "ybshayu/NiSA-Launcher",
+      "owner": "ybshayu",
+      "description": null,
+      "url": "https://github.com/ybshayu/NiSA-Launcher",
+      "clone_url": "https://github.com/ybshayu/NiSA-Launcher.git",
+      "ssh_url": "git@github.com:ybshayu/NiSA-Launcher.git",
+      "homepage": null,
+      "created_at": "2026-11-30T13:19:26Z",
+      "updated_at": "2026-12-30T07:01:05Z",
+      "pushed_at": "2026-12-27T13:00:37Z"
+    },
+    "stats": {
+      "stars": 380,
+      "forks": 81,
+      "watchers": 380,
+      "open_issues": 10,
+      "size": 4539
+    },
+    "tech_info": {
+      "language": "Java",
+      "languages": {
+        "Java": 1181253,
+        "Python": 28128,
+        "PowerShell": 17421,
+        "Batchfile": 163
+      },
+      "license": "GNU General Public License v3.0",
+      "topics": []
+    },
+    "content": {
+      "readme": "<div align=\"center\">\n\n# NiSA 桌面\n\n**为老车机而生的车机桌面 —— 474 KB，无 Gradle、无 AndroidX、无第三方依赖**\n\n适配 HSAE NTDA3 平台车机（Android 4.4.3 / API 19 / armeabi-v7a / 1920×1080）的社区版 Launcher。\n一颗 `HomeActivity` 同时注册 `HOME` 与 `LAUNCHER`，整个应用就是一棵手写 View 树。\n\n[![License](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)\n[![Platform](https://img.shields.io/badge/platform-Android%204.4.3%20(API%2019)-green.svg)](#)\n[![Size](https://img.shields.io/badge/APK-474KB-orange.svg)](#)\n[![Deps](https://img.shields.io/badge/dependencies-0-brightgreen.svg)](#)\n\n</div>\n\n---\n\n## 三套主页，每套都放得下一整块屏幕的信息\n\n**左滑右滑，三种完全不同的信息密度** —— 不是换壁纸换配色，是三套从零设计的布局。\n下面每张图都是真实运行时的\"满配\"状态：导航、车道、红绿灯、电子眼、音乐、歌词、天气全部同时在场。\n\n### 卡片式 —— 全家福一屏看完\n\n| <img src=\"docs/screenshots/home-cards-full.jpg\" width=\"88%\" /> |\n|---|\n| 导航悬浮卡（红灯 36 秒倒计时 + 左转 180m + 剩余 8.6km + 电子眼 340m 限速 60）叠在 5 车道推荐（蓝底白箭头 = 推荐第 3 道）与彩色路况条上；底部三卡 = 天气（9° 晴 南风 4-5 级）· 音乐（《夜空中最亮的星》曲名/进度/播放控制）· 应用快捷；顶栏时钟/日期/城市/导航中/WiFi/热点/蓝牙全量常驻 |\n\n### 信息页 —— 大时钟坐镇，导航要素环绕\n\n| <img src=\"docs/screenshots/home-info-full.jpg\" width=\"88%\" /> |\n|---|\n| 左上大时钟 + 天气（温度/风向/更新时间）；沿用同一套导航悬浮卡与车道面板布局；底部音乐条：曲名/歌手《逃跑计划》+ 当前行歌词\"能否听清\" + 上一首/播放/下一首 + 回家/公司快捷，导航中顶栏挂绿色「导航中」徽标 |\n\n### 极简模式 —— 车模与导航各得其所\n\n| <img src=\"docs/screenshots/home-minim-full.jpg\" width=\"88%\" /> |\n|---|\n| 三张全高竖卡：左卡 = 导航（左转 180 米后 + 5 车道推荐 + 红灯 35 秒 + 限速 60/实速 45/电子眼 340m + 剩余 8.6km 与路况条）；车模住在**弹性空档**里——车道/红绿灯/限速面板弹出时空档自动收缩、车模让位，**布局结构上不可能重叠**；右卡 = 蓝牙/USB/FM 三音源音乐面板 |\n\n**夜呢？** 极简页整页换暗色皮肤，车模换成**亮尾灯版**，跟车灯信号自动走：\n\n| <img src=\"docs/screenshots/home-minim-night.jpg\" width=\"88%\" /> |\n|---|\n| 夜间极简导航中：暗色纸底 + 尾灯亮起的车模 + 同一套满配导航卡 |\n\n## 壁纸页：昼夜两套预设 + 自己的图片\n\n顶栏相框图标进入。**昼间/夜间各一份壁纸槽**，互不打架：\n\n| 预设渐变（昼 3 款 / 夜 2 款） | 内置文件选择器 |\n|---|---|\n| <img src=\"docs/screenshots/wallpaper-presets.jpg\" width=\"88%\" /> | ![](docs/screenshots/wallpaper-picker.jpg) |\n| 点缩略图设为昼间，长按设为夜间；右上角「恢复默认」一键回退 | 自动扫描 U 盘/车机，150 张图缩略图直出；相册/相机/下载/存储根目录四个入口；多选后「加入壁纸列表」批量导入 |\n| **我的图片**：导入本地化（存车机内部存储，拔 U 盘不影响）+ 缩略图 LRU 缓存 + 右上角 × 删除 | |\n\n## 它到底特别在哪\n\n### 1. 纯手写，一颗 APK 打天下\n- **0 依赖**：API 19 + Dalvik 装不上 AndroidX / Gradle，于是 aapt2 → javac → d8 → zipalign → apksigner 一条 Gradle-free 构建链全部手搓（见 `tools/build_apk.ps1`）\n- **~474 KB** 的完整桌面：三主页 + 导航卡 + 音乐三音源 + 天气 + 壁纸管理 + 应用管理 + 设置\n- `ScalingRoot` 把 1280×720 设计空间等比缩放到实屏（1920×1080 恰好 1.5×），一套代码多种分辨率\n\n### 2. 图标运行时绘制，84 种车道状态零位图\n车道箭头 / 环岛 / 罗盘 / 天气 / 转向图标全部运行时绘制——\n`LanePainter`（84 种车道状态参数化拼装）、`RoundaboutPainter`（三点定圆拟合）、`Vec`（path→位图）三个绘制器取代位图槽位，\n颜色随昼夜主题实时变，整个应用只保留 117 张必要的 PNG。\n\n### 3. 音乐三音源仲裁\n蓝牙 A2DP + USB 音乐 + FM 收音三路并存：歌名/歌手/进度/上一下一曲三槽同时持有，\n按音源优先级仲裁显示，切源不串台——歌词逐行刷新（见上面信息页与卡片页截图）。\n\n### 4. 导航数据全部来自真实协议\n解析高德车机版**标准协议广播**（10001 引导 / 13012 车道 / 13011 路况与电子眼 / 60073 红绿灯），\n与高德车机版的交互只依赖其公开协议；车机服务经平台公开 binder 服务名互操作。\n**不包含、不分发任何厂商 SDK 或固件文件**（详见 [NOTICE](NOTICE)）。\n\n`tools/demo_broadcast.py` 把这套协议做成了演示注入器——22 个场景（转向/环岛/车道/红灯/电子眼/路况/巡航/音乐）\nadb 一条命令注入，**不连车机也能看到完整导航 UI**：\n\n```bash\npython tools/demo_broadcast.py 全要素    # 中文场景名直接可用\n```\n\n### 5. 设置也有面子\n\n| 颜色自定义 |\n|---|\n| <img src=\"docs/screenshots/settings-colors.jpg\" width=\"88%\" /> |\n| 10 槽位 × 27 色板，昼/夜两套独立配置；桌面开关（导航时压暗壁纸 / 卡片页·信息页显示导航信息）+ 飞行日志 + 天气城市，全在这一页 |\n\n### 6. 功能细到你想不到\n| | |\n|---|---|\n| **天气** | 高德官网接口：高德车位或系统定位 → 逆地理 → 实时天气 + 风力，30 分钟自动刷新；不使用运营商 IP 猜城市 |\n| **昼夜切换** | 车灯信号(ILL)优先 → 设置轮询 → 时间兜底，顶栏太阳/月亮一键翻转 |\n| **应用页** | PackageManager 动态查询 + 安装/卸载/更新广播实时同步 + 长按卸载 + 搜索过滤 |\n| **保活** | 前台服务防低内存车机 LMK 杀桌面；后台数据层照收，回前台全量刷新 |\n| **飞行日志** | 可开关，写 /sdcard/nisalog/，14 天自动清理，U 盘可读 |\n| **防误触** | 应用卡内滑动选应用不翻页；滑到尽头继续同向滑才翻页——两个动作不打架 |\n\n动态壁纸使用和验证见 [动态壁纸说明](docs/dynamic-wallpaper.md)。当前公开源码对应 v1.0.6，版本历史见 [CHANGELOG](CHANGELOG.md)。\n\n## 构建\n\n```cmd\nbuild.cmd\n```\n\n- 需要 Android SDK（build-tools **30.0.3**、platforms/**android-19**）与 JDK 8+（JDK 17 可用），\n  路径用 `-SDKPath` / `-JDKPath` 参数或 `ANDROID_SDK` / `JAVA_HOME` 环境变量传入\n- 首次构建自动生成 debug 签名密钥（`launcher\\keystore\\`，**不入库**）；平台密钥用 `-KeyDir` 指定\n- 产物：`launcher\\build\\out\\NisaLauncher_v<版本>.apk`\n\n## 目录\n\n```\n├── launcher/            工程本体(app/src/main/{java,res})\n├── docs/screenshots/    README 截图\n├── tools/               Gradle-free 构建链 + 演示数据注入器(demo_broadcast.py)\n├── build.cmd / build.ps1 / release.ps1   一键构建与发布\n├── CHANGELOG.md         更新记录\n├── LICENSE              GPL-3.0\n└── NOTICE               声明文件\n```\n\n## 兼容性\n\n| 项目 | 说明 |\n|---|---|\n| 目标平台 | HSAE NTDA3 车机（Android 4.4.3，API 19，armeabi-v7a，1920×1080） |\n| 竖屏手机 | 可装可跑，UI 强制横屏 |\n| 其它车机 | 理论上 Android 4.1+ 可跑，车机相关功能（车灯信号/车辆数据/空调）依赖对应平台服务 |\n\n## 免责声明\n\n本项目仅供学习与个人研究使用，按\"现状\"提供，不含任何保修。请勿在驾驶中操作或调试；\n因安装、使用本软件造成的任何车辆功能异常或损失由使用者自行承担。本项目为非官方社区\n作品，与东风日产、HSAE、高德等公司无任何隶属或合作关系；NISSAN、QASHQAI、逍客及相关\n商标归其权利人所有，项目中出现仅用于描述设备兼容性。\n\n## 许可证\n\n[GPL-3.0](LICENSE)\n",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-12-30T07:30:08.948719"
+  },
+  {
+    "basic_info": {
+      "name": "zeqi",
+      "full_name": "banbanzhige/zeqi",
+      "owner": "banbanzhige",
+      "description": "择栖 ZeQi · 面向普通人的免费本地 AI 求职决策工作台｜聚合 Boss直聘 / 智联 / 猎聘 / 51job / 央国企 / 广西人才网 / 外聘网，打破市场信息不对称，查真实薪资与技能需求、量化筛岗推荐、自动蹲好岗即时推送抢先机，零代码零提示词一站搞定 AI 背调、专岗简历优化、面试备战与谈薪选 Offer。",
+      "url": "https://github.com/banbanzhige/zeqi",
+      "clone_url": "https://github.com/banbanzhige/zeqi.git",
+      "ssh_url": "git@github.com:banbanzhige/zeqi.git",
+      "homepage": "",
+      "created_at": "2026-11-30T14:04:57Z",
+      "updated_at": "2026-12-29T14:50:05Z",
+      "pushed_at": "2026-12-29T19:58:36Z"
+    },
+    "stats": {
+      "stars": 333,
+      "forks": 58,
+      "watchers": 333,
+      "open_issues": 8,
+      "size": 42801
+    },
+    "tech_info": {
+      "language": "Java",
+      "languages": {
+        "Java": 14205779,
+        "TypeScript": 5175555,
+        "Rust": 405825,
+        "PowerShell": 137153,
+        "JavaScript": 115554,
+        "Shell": 43633,
+        "CSS": 31667,
+        "Dockerfile": 19740,
+        "HTML": 12670,
+        "Batchfile": 149
+      },
+      "license": "Other",
+      "topics": [
+        "51job",
+        "ai",
+        "boss-zhipin",
+        "career",
+        "desktop-app",
+        "interview",
+        "job-search",
+        "liepin",
+        "llm",
+        "local-first",
+        "resume",
+        "tauri",
+        "zeqi",
+        "zhilian"
+      ]
+    },
+    "content": {
+      "readme": "<div align=\"center\">\n\n<a href=\"#quick-start\">\n  <img src=\"https://zeqi-presence.88888115.xyz/v1/badge/hero.svg\" alt=\"择栖 ZeQi · 良禽择善木而栖\" width=\"100%\" />\n</a>\n\n<h3>让每一个普通人，都能用 AI 选好下一份工作</h3>\n\n<p>\n  聚合 Boss / 智联 / 猎聘 / 51job / 央国企 / 广西人才网 / 外聘网 <b>7 大平台</b>，一处看清真实行情、告别来回刷屏；<br/>\n  不做无脑海投 —— <b>后台免费 24 小时自动蹲岗、打分排雷、高分好岗定制择优推到微信 / 手机</b>；<br/>\n  <b>AI 拆解求职方向、联网背调公司、据实逐岗改简历、做沟通与面试参谋、算时薪选 Offer</b>。\n</p>\n\n<p align=\"center\">\n  <a href=\"#quick-start\"><img src=\"https://img.shields.io/badge/%E6%A1%8C%E9%9D%A2%E7%AB%AF-Windows%20%C2%B7%20macOS%20%E9%A2%84%E8%A7%88-1F6460?style=flat&labelColor=EAF4F1\" alt=\"桌面端 · Windows · macOS 预览\" /></a>\n  <a href=\"#platforms\"><img src=\"https://img.shields.io/badge/%E8%81%9A%E5%90%88%E5%B9%B3%E5%8F%B0-7%20%E5%A4%A7%E6%8B%9B%E8%81%98%E6%BA%90-1F6460?style=flat&labelColor=EAF4F1\" alt=\"聚合平台 · 7 大招聘源\" /></a>\n  <a href=\"#value-3\"><img src=\"https://img.shields.io/badge/%E8%B9%B2%E5%A5%BD%E5%B2%97%E4%BD%8D-%E8%87%AA%E5%8A%A8%E6%89%93%E5%88%86%E6%8B%A9%E4%BC%98%E6%8E%A8-1F6460?style=flat&labelColor=EAF4F1\" alt=\"蹲好岗位 · 自动打分择优推\" /></a>\n  <a href=\"#value-4\"><img src=\"https://img.shields.io/badge/AI%20%E5%8F%82%E8%B0%8B-%E5%85%A8%E6%B5%81%E7%A8%8B%E8%BE%85%E5%8A%A9%E5%86%B3%E7%AD%96-B94735?style=flat&labelColor=EAF4F1\" alt=\"AI 参谋 · 全流程辅助决策\" /></a>\n  <a href=\"LICENSE\"><img src=\"https://img.shields.io/badge/%E6%BA%90%E7%A0%81%E5%85%AC%E5%BC%80-%E4%B8%AA%E4%BA%BA%E6%B0%B8%E4%B9%85%E5%85%8D%E8%B4%B9-1F6460?style=flat&labelColor=EAF4F1\" alt=\"源码公开 · 个人永久免费\" /></a>\n</p>\n\n<p align=\"center\">\n  <a href=\"https://www.bilibili.com/video/BV1L3CVzsEFK/\"><b>B 站视频演示</b></a> &nbsp;·&nbsp;\n  <a href=\"#values\">五大核心能力</a> &nbsp;·&nbsp;\n  <a href=\"#quick-start\">90 秒上手</a> &nbsp;·&nbsp;\n  <a href=\"#faq\">常见问题</a> &nbsp;·&nbsp;\n  <a href=\"#roadmap\">演进路线</a> &nbsp;·&nbsp;\n  <a href=\"doc/%E6%9B%B4%E6%96%B0%E6%97%A5%E5%BF%97.md\">更新日志</a> &nbsp;·&nbsp;\n  <a href=\"#community\">反馈交流群</a> &nbsp;·&nbsp;\n  <a href=\"#dev-guide\">参与共建</a> &nbsp;·&nbsp;\n  <a href=\"#sponsor\">支持择栖</a>\n</p>\n\n<img src=\"doc/screenshots/00-hero-showcase.webp\" alt=\"择栖实机界面演示：市场行情与技能热榜、写字楼商圈热力地图、10 维打星与多 Offer 对比\" width=\"100%\" /><br/>\n<sub>实机演示（宋瓷天青主题 · 示例数据）· 市场行情与技能热榜 TOP20、写字楼商圈热力地图、10 维打星权重与多 Offer 有效时薪对比 · <a href=\"https://www.bilibili.com/video/BV1L3CVzsEFK/\">前往 B 站观看完整视频</a></sub>\n\n</div>\n\n> [!IMPORTANT]\n> **免费与防骗声明**：择栖（ZeQi）面向个人求职者**永久免费**，唯一官方源码与哈希校验基准为本仓库 [GitHub Releases](https://github.com/banbanzhige/zeqi/releases)；作者从未在闲鱼、淘宝、小红书、付费社群、课程或任何第三方平台售卖安装包、激活码、会员或代装服务——**凡遇到收费均属未经授权的倒卖或诈骗，请切勿付款、勿运行来历不明的二次打包程序并及时举报。**\n\n<a id=\"who\"></a>\n\n## <img src=\"doc/assets/icons/leaf.svg\" width=\"22\" height=\"22\" alt=\"\" />&nbsp;&nbsp;择栖适合谁\n\n<table>\n  <thead>\n    <tr>\n      <th width=\"33%\" align=\"left\">\n        应届生 / 实习生<br/>\n        <sub>“还没定方向，怕第一份工作踩坑”</sub>\n      </th>\n      <th width=\"33%\" align=\"left\">\n        待业全职求职者<br/>\n        <sub>“每天刷好几个软件，投完石沉大海”</sub>\n      </th>\n      <th width=\"33%\" align=\"left\">\n        在岗看机会 / 出海求职<br/>\n        <sub>“没空天天刷岗，只想偷偷蹲个更好的”</sub>\n      </th>\n    </tr>\n  </thead>\n  <tbody>\n    <tr>\n      <td valign=\"top\">\n        <ul>\n          <li><b>先看清行情</b>：用「探索寻岗」和 AI 拆解方向，摸清同城 / 全国真实薪资与学历门槛</li>\n          <li><b>盯国企避雷</b>：免登录追央国企 / 事业单位 / 24365 新公告，临近截止提醒、自动拦下外包与培训贷</li>\n          <li><b>据实磨简历</b>：只按你的真实经历逐岗改简历、备面试反问，被深挖也不露怯</li>\n        </ul>\n      </td>\n      <td valign=\"top\">\n        <ul>\n          <li><b>自动打分择优推</b>：多平台后台自动盯新岗，按自定义 10 维标尺打分排雷，只把高分好岗推到手机、抢先机不刷屏</li>\n          <li><b>投前看清底细</b>：AI 联网查公司口碑与裁员舆情，高薪画饼岗直接劝退</li>\n          <li><b>高效闭环复盘</b>：逐条确认后低风控发出，沟通回复、面试与拒岗原因一站整理</li>\n        </ul>\n      </td>\n      <td valign=\"top\">\n        <ul>\n          <li><b>静默蹲好岗位</b>：缩进托盘长期盯盘、不堆垃圾，自定门槛，达标 S/A 高分好机会直推手机提醒</li>\n          <li><b>隐身多线推进</b>：现东家自动屏蔽、多方向独立追踪，外聘网驻外自动防押金坑</li>\n          <li><b>算清再定去留</b>：把问出的加班与通勤补进档案重评，折算真实时薪理性选 Offer</li>\n        </ul>\n      </td>\n    </tr>\n  </tbody>\n</table>\n\n<p align=\"center\">\n  <img src=\"doc/assets/divider-celadon.png\" alt=\"\" width=\"640\" />\n</p>\n\n<a id=\"compare\"></a>\n\n## <img src=\"doc/assets/icons/seal.svg\" width=\"22\" height=\"22\" alt=\"\" />&nbsp;&nbsp;为什么需要择栖\n\n公司招人有专业系统自动筛简历、看数据、做背调；择栖把这套能力反过来装到你自己的电脑上。和市面上只管“无脑群投”的脚本不同，择栖专注把三件事做到位：**聚合 7 大平台看清行情、本地免费自动打分择优蹲好岗、按需请 AI 查底细和做决策**——不用再每天打开七个软件人肉刷屏，让真正适合你的好岗位自动挑出来主动敲门。\n\n| 求职真实问题 | 手动刷 App | 自动海投脚本 | 贴 JD 问纯 AI | **择栖（ZeQi）** |\n| :--- | :--- | :--- | :--- | :--- |\n| **我值多少钱？去哪找？** | 靠感觉猜，样本零散 | 无 | 缺同城实时样本，易泛化 | **7 平台聚合去重**：看清同城真实薪资分位、技能热榜与商圈地图 |\n| **怎么持续蹲到好岗位？** | 天天翻屏，耗时还易错过新坑 | 不分好坏群投，封号风险高 | 不会盯盘，仍要手动刷屏复制 | **自动打分 · 择优推送**：后台免费盯多平台新岗，10 维打分排雷，**只把 S/A 高分好岗推到微信 / 手机** |\n| **公司靠谱吗？会踩坑吗？** | 只看 JD 包装，难辨真假 | 不筛选，全靠碰运气 | 评分随心情，易讨好瞎编 | **AI 辅助把关**：统一标尺可横比 + 联网查公司底细敢劝退 + 查不到诚实标未知 |\n| **怎么改简历、选 Offer？** | 笔记散在各处难整理 | 点完投递就结束了 | 关掉对话就忘，难横比 | **一岗一档**：按真实经历改简历 + 沟通参谋/情报回填 + 算时薪比 Offer |\n| **隐私和账号安全吗？** | 信息碎在多个平台 | 高频自动操作易风控 | 原简历全文直接发网页端 | **纯本地存储** + 发送前脱敏逐字核对 + 默认纯采集不乱投 |\n\n<details>\n<summary><b>展开了解：为什么不直接把 JD 贴给 DeepSeek / 豆包等纯 AI？</b></summary>\n\n纯聊天 AI 像一位聪明但两手空空的顾问——你得自己跑腿找岗位、复制粘贴、记笔记，聊完关掉窗口它就忘了。择栖做的不是“再套一个聊天框”，而是**给 AI 配齐真实数据、工具、标尺与长期记忆的本地工作台（AI Harne",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-12-30T07:30:10.237799"
+  },
+  {
+    "basic_info": {
+      "name": "GVoice-Air",
+      "full_name": "ken-0819/GVoice-Air",
+      "owner": "ken-0819",
+      "description": "GVoice Air｜全品牌 Android（Android 8–17）免 Root / Root 多 AI 语音快捷唤起、官方助手拦截与无障碍保活工具",
+      "url": "https://github.com/ken-0819/GVoice-Air",
+      "clone_url": "https://github.com/ken-0819/GVoice-Air.git",
+      "ssh_url": "git@github.com:ken-0819/GVoice-Air.git",
+      "homepage": null,
+      "created_at": "2026-12-23T13:21:48Z",
+      "updated_at": "2026-12-30T07:15:48Z",
+      "pushed_at": "2026-12-27T03:15:09Z"
+    },
+    "stats": {
+      "stars": 299,
+      "forks": 11,
+      "watchers": 299,
+      "open_issues": 11,
+      "size": 344
+    },
+    "tech_info": {
+      "language": "Java",
+      "languages": {
+        "Java": 792938,
+        "Shell": 4503
+      },
+      "license": "Apache License 2.0",
+      "topics": [
+        "accessibility",
+        "android",
+        "chatgpt",
+        "circle-to-search",
+        "gemini",
+        "google-assistant",
+        "root",
+        "shizuku"
+      ]
+    },
+    "content": {
+      "readme": "<p align=\"center\">\n  <img src=\"docs/icon.svg\" width=\"92\" alt=\"GVoice Air 图标\">\n</p>\n<h1 align=\"center\">GVoice Air</h1>\n<p align=\"center\">面向全品牌 Android（Android 8.0 – 17）的轻量级免 Root / Root 多 AI 语音快捷唤起、官方助手拦截与无障碍保活工具。</p>\n<p align=\"center\">\n  <a href=\"https://github.com/ken-0819/GVoice-Air/releases/latest\"><img alt=\"最新版本\" src=\"https://img.shields.io/github/v/release/ken-0819/GVoice-Air?style=flat-square&amp;color=0071E3\"></a>\n  <img alt=\"Android 8.0 - 17\" src=\"https://img.shields.io/badge/Android-8.0%20--%2017-1E8E3E?style=flat-square\">\n  <img alt=\"APK 体积\" src=\"https://img.shields.io/badge/APK-~261%20KB-1A1D26?style=flat-square\">\n  <a href=\"LICENSE\"><img alt=\"Apache 2.0\" src=\"https://img.shields.io/badge/License-Apache--2.0-5D6472?style=flat-square\"></a>\n</p>\n<p align=\"center\">\n  <a href=\"https://github.com/ken-0819/GVoice-Air/releases/download/v2.0.1/GVoice-Air-2.0.1.apk\"><strong>下载 v2.0.1 APK</strong></a> ·\n  <a href=\"https://github.com/ken-0819/GVoice-Air/releases\">全部版本</a> ·\n  <a href=\"https://github.com/ken-0819/GVoice-Air/issues\">反馈问题</a>\n</p>\n\n## 为什么做 GVoice Air\n\n在国产 Android 系统（OriginOS、HyperOS、ColorOS、HarmonyOS / MagicOS 等）上，长按电源键通常被锁死在厂商自带语音助手（蓝心小V、小爱同学、小布、YOYO、小艺等），很难像海外机一样顺手唤起 **Google 语音 / Gemini 浮层**、**圈选搜索（Circle to Search）** 或 **ChatGPT 悬浮语音球**。\n\n**GVoice Air** 采用纯 Java 原生自绘界面，零第三方 UI 框架依赖，安装包仅约 **261 KB**。它既可以在**免 Root + 无线调试（Shizuku）**下直接打通默认数字助理、双悬浮语音球热切与实体音量键无冲突唤起，也提供可选的 **Root 系统层模式**，让已 Root 设备从系统层一步到位修改电源键与默认助理。\n\n---\n\n## 核心功能\n\n### 1. 多 AI 快捷唤起与双悬浮球热切\n- **Google 语音 / Gemini 浮层**：四层自动降级触发引擎（`VIS 原生直调（含后台冷启动重绑退避重试）` → `VIS Shizuku 代理` → `KEYCODE_ASSIST 219` → `Google Voice / Gemini Direct Intent`）。\n- **Google 圈选搜索（Circle to Search）**：Android 15–17 具备 UID 0 时优先走原生 `CSService (ContextualSearchManager)` 免切默认助理直通（支持 5 秒临时目标包覆写），其余场景无缝走 `VIS omni.entry_point=1`（含重绑重试）并兜底 Google Lens。\n- **ChatGPT 透明悬浮语音球热切**：授权 Shizuku 或 Root 时，触发「ChatGPT 语音」自动毫秒级热切系统默认数字助理至 ChatGPT 并弹出悬浮语音球；下次唤起 Google 语音或圈选搜索时自动无感切回 Google，无需手动反复切换。\n- **Meta Muse 语音多级直达**：新增 **Muse 语音对话 / Muse 文字对话**（`com.facebook.aura`），按「系统助理 VIS/ASSIST → `ACTION_VOICE_COMMAND` → 动态语音 Activity / Root 穿透 → 主界面 + 4.5s 无障碍安全自动点语音（带已在通话防误挂保护）」四级自动降级。\n- **扩展多 AI 生态**：内置支持 **Meta Muse、Claude、DeepSeek、Grok、豆包 / 小豆、Operit AI、Kimi、Perplexity、通义千问 / Qwen、腾讯元宝、Microsoft Copilot**，并在后台唤起时自动走 Root / Shizuku `am start` 与 Android 14–17 BAL 放行。\n- **全局联动**：顶部默认 AI 切换后，主界面快捷按钮、官方助手拦截目标、实体音量键手势与系统控制中心快捷磁贴自动同步。\n\n### 2. 语音唤醒拦截（借道国产语音助手）与可选 Root 系统层模式\n- **国产圈选自动换谷歌圈选**：当默认 AI 设为 Google / Gemini 时，触发本机自带圈选/识屏（小V圈搜、超级小爱圈屏/传送门、小布识屏、智慧识屏、YOYO 识屏等）自动退掉国产遮罩并无缝切换为 Google 圈选搜索（内置防正常截屏/录屏误触，支持 15 秒自定义捕捉录入）。\n- **语音唤醒 & 官方助手自动拦截（无需音量键）**：自动识别本机 ROM 唤醒词（小V小V / 小爱同学 / 小布小布 / 你好 YOYO / 小艺小艺等）与官方助手包名，结合悬浮语音窗口深度扫描（`TYPE_WINDOWS_CHANGED` + InteractiveWindows）在喊出国产语音助手或长按电源键的瞬间自动退窗、抢占瞬时音频焦点释放麦克风（支持 Shizuku / Root `force-stop` 秒清占麦与闪屏），随即无感转接首选 AI；支持 15 秒语音唤醒/电源键窗口自动捕捉。\n- **Root 模式（可选，支持 Magisk / KernelSU / APatch）**：\n  - 实时三格诊断仪表条（提权通道 / 电源键策略 / 系统快照）与一键 `su` 自检；\n  - 支持自由选择长按电源键策略（`直唤默认 AI` 或 `仅改默认助理、保留原厂电源键`），UID 0 直接写入 `ROLE_ASSISTANT`、`assistant` / `voice_interaction_service` 及各品牌电源键配置；\n  - 可逆冻结 / 恢复本机自带官方语音助手（仅使用 `pm disable-user`，不删包、不触碰底层系统 AI 引擎）；\n  - 首次修改前自动备份系统原始键值，支持随时一键无损还原。\n\n### 3. 原生放行实体按键手势与全品牌 150 级音量精准还原\n- **点按 100% 原生放行 + 唤起自动精准还原**：普通点按音量上/下键始终 100% 原生放行（Android 8–17 绝不失效）；触发 AI 与松手后通过多拍异步精准还原（全面适配 OriginOS / HyperOS / ColorOS 150 级精细音量，支持 Shizuku / Root 兜底还原）自动把音量静默恢复至按下前原值，绝不干扰静音/震动状态。\n- **5 组独立手势**：支持「同时按音量±」「长按音量+」「长按音量-」「双击音量+」「双击音量-」，关闭总开关后自动收起分项并将音量键完全交还系统。\n- **全品牌自动识别与避让**：自动识别息屏快拍/手电筒、电源+音量- 截屏、锁屏、相机快门、来电/通话与媒体播放场景并自动避让。\n\n### 4. 后台隐身卡片与无障碍掉线自动守护\n- **最近任务隐身**：支持 `setExcludeFromRecents`，让应用从多任务卡片消失，一键清理后台也不会误杀进程。\n- **静音最小化前台保活**：采用 Android 14–17 规范的 `specialUse` 前台服务提升进程保活权重，支持开机与覆盖更新后自动恢复。\n- **无障碍自动拉回**：声明 `android:isAccessibilityTool=\"true\"` 并监听 `ENABLED_ACCESSIBILITY_SERVICES` 变化，系统悄悄关闭无障碍后通过持久 `WRITE_SECURE_SETTINGS` / Shizuku / Root 自动拉回（内置 15 秒 4 次防死循环熔断与自身写入防抖）。\n\n### 5. 高定中性光学玻璃外观与内置更新\n- 亮/暗色自适应中性光学玻璃界面，支持「**磨砂玻璃（默认 65%）**」与「**液态玻璃（默认 72%）**」双模式独立记忆强度调节。\n- 内置 24×24 自绘矢量图标引擎与底部水滴玻璃导航栏，双页采用协同物理交错滑入，二级页采用 iOS 风格推入视差转场。\n- 内置 GitHub Releases API + Web 重定向双通道自动检查更新与实时诊断日志（均收纳于设置页二级菜单）。\n\n---\n\n## 通道能力对比\n\n| 功能能力 | 纯免 Root | 免 Root + Shizuku | Root 模式（UID 0） |\n| --- | :---: | :---: | :---: |\n| 快捷唤起主流 AI / 控制中心磁贴 | ✓ | ✓ | ✓ |\n| 实体音量键原生放行长按 / 双击触发 | ✓ | ✓ | ✓ |\n| 官方语音助手弹出拦截替换 | ✓ | ✓（支持 force-stop 减闪屏） | ✓（支持可逆冻结官方助手） |\n| 一键设置默认数字助理（Google / ChatGPT） | 手动跳转设置页 | ✓（无线调试一键写入） | ✓（系统层直改 + 电源键直唤） |\n| ChatGPT 透明悬浮语音球与 Google 双浮层热切 | 仅单默认助理生效 | ✓（毫秒级自动热切） | ✓（毫秒级热切 + 私有入口穿透） |\n| 一键开启无障碍 & 掉线自动守护 | 需手动开启 | ✓（自动授 `WRITE_SECURE_SETTINGS`） | ✓（UID 0 强开与锁定） |\n\n---\n\n## 快速上手\n\n1. 前往 [Releases](https://github.com/ken-0819/GVoice-Air/releases/latest) 下载最新 `GVoice-Air-x.x.x.apk` 安装（要求 Android 8.0 / API 26 及以上）。\n2. **推荐配置（免 Root）**：启动 [Shizuku](https://github.com/RikkaApps/Shizuku)（无线调试），打开 GVoice Air → 切至底部「设置」→ 授权 Shizuku → 点击「Shizuku 设默认助理」与「一键开启无障碍」。\n3. **Android 13 – 17 受限设置提示**：如系统禁止侧载应用开启无障碍，点击「解锁受限设置」进入应用信息页 → 点右上角 `⋮` → 允许受限制的设置，再返回开启无障碍即可。\n4. **防杀保活建议**：在「设置 → 后台隐身与无障碍保活」",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-12-30T07:30:11.513143"
+  },
+  {
+    "basic_info": {
+      "name": "movil-abuelos",
+      "full_name": "htsecurity/movil-abuelos",
+      "owner": "htsecurity",
+      "description": "AbueloOS convierte un Android en un móvil fácil para personas mayores: llaman tocando una foto y reciben avisos de sus medicinas. La familia cambia los contactos desde su propio móvil. Gratis y de código abierto.",
+      "url": "https://github.com/htsecurity/movil-abuelos",
+      "clone_url": "https://github.com/htsecurity/movil-abuelos.git",
+      "ssh_url": "git@github.com:htsecurity/movil-abuelos.git",
+      "homepage": "https://htsecurity.github.io/movil-abuelos/",
+      "created_at": "2026-12-07T20:22:43Z",
+      "updated_at": "2026-12-29T15:20:31Z",
+      "pushed_at": "2026-12-28T09:55:52Z"
+    },
+    "stats": {
+      "stars": 234,
+      "forks": 40,
+      "watchers": 234,
+      "open_issues": 16,
+      "size": 57071
+    },
+    "tech_info": {
+      "language": "Java",
+      "languages": {
+        "Java": 2813418,
+        "Swift": 705946,
+        "PLpgSQL": 209132,
+        "Shell": 63876,
+        "Python": 33384,
+        "HTML": 31796,
+        "JavaScript": 1460,
+        "CSS": 560
+      },
+      "license": "MIT License",
+      "topics": [
+        "abuelos",
+        "accessibility",
+        "android",
+        "android-launcher",
+        "caregiver",
+        "device-owner",
+        "elderly",
+        "elderly-care",
+        "family",
+        "ios",
+        "java",
+        "launcher",
+        "movil-para-mayores",
+        "open-source",
+        "personas-mayores",
+        "senior-friendly",
+        "seniors",
+        "spanish",
+        "supabase",
+        "swiftui"
+      ]
+    },
+    "content": {
+      "readme": "<p align=\"center\">\n  <strong>Español</strong> |\n  <a href=\"README.en.md\">English</a> |\n  <a href=\"README.fr.md\">Français</a> |\n  <a href=\"README.pt.md\">Português</a> |\n  <a href=\"android/ITALIANO.md\" lang=\"it\">Italiano</a>\n</p>\n\n# AbueloOS\n\n**Hicimos AbueloOS para nuestra abuela. Para llamarnos, le basta con tocar una foto en la pantalla de inicio de su Android.**\n\nCon **AbueloOS Familia**, desde un iPhone o un Android puedes organizar contactos y recordatorios. Las funciones a distancia necesitan vinculación y una nube familiar compatible.\n\n<p><strong><a href=\"https://htsecurity.github.io/abueloos-instalador/\">Instalar por USB</a></strong> &nbsp;·&nbsp; <a href=\"https://github.com/htsecurity/movil-abuelos/releases/download/v3.4.2/AbueloOS-3.4.2.apk\">APK 3.4.2 · Español e italiano</a> &nbsp;·&nbsp; <a href=\"android/ITALIANO.md\">Guía en italiano</a></p>\n\n<sub>Android 9 o posterior · Familia en Android 8 o iOS 17 · Código abierto · <a href=\"LICENSE\">MIT</a></sub>\n\n<p align=\"center\"><a href=\"https://htsecurity.github.io/movil-abuelos/a-tu-manera/\"><img width=\"100%\" src=\"docs/a-tu-manera/historia-es.jpg\" alt=\"A tu manera · Ver la historia de Violeta · 52 s\"></a></p>\n\n**A tu manera.** Violeta adaptó AbueloOS para sus padres. Para él, botones en blanco y negro y una frase de Vallejo cada mañana. Para ella, colores vivos y las fotos de sus cuatro hijos. La versión pública incluye pictogramas opcionales y recordatorios con foto.\n\n<a href=\"https://htsecurity.github.io/movil-abuelos/a-tu-manera/\">▶ Ver vídeo y transcripción</a> &nbsp;·&nbsp; <sub>Recreación con IA · Datos de ejemplo · <a href=\"https://htsecurity.github.io/movil-abuelos/a-tu-manera/abueloos.mp4\">MP4</a></sub>\n\n## Empezar\n\n**[AbueloOS 3.4 · Instalar o actualizar por cable](https://htsecurity.github.io/abueloos-instalador/)**\n\nLa opción **Conservar mis datos** permite instalar o actualizar sin formatear el móvil. El instalador por cable ofrece la 3.4.2, en español e italiano. Familia se instala por separado.\n\n[AbueloOS 3.4.2 APK](https://github.com/htsecurity/movil-abuelos/releases/download/v3.4.2/AbueloOS-3.4.2.apk) · [Familia 2.2 APK](https://github.com/htsecurity/movil-abuelos/releases/download/v3.4.0/Familia-2.2.apk) · [3.4.2](https://github.com/htsecurity/movil-abuelos/releases/tag/v3.4.2) · [3.4](https://github.com/htsecurity/movil-abuelos/releases/tag/v3.4.0)\n\n**¿No sabes programar?** Instálalo gratis pidiéndoselo a una IA: [mira el tutorial en vídeo (5:39)](https://youtu.be/6awlkdtrnnU)\no [sigue la guía paso a paso](#instalar-abueloos-gratis-pidiéndoselo-a-una-ia).\n\n<details>\n<summary>Más sobre el proyecto</summary>\n\n**¿Lo quieres ya preparado?** Si no te apetece montarlo tú, apúntate a la\n[lista de espera del móvil ya preparado](https://htsecurity.github.io/movil-abuelos/#lista). El formulario aún no está\nabierto: mientras tanto, escríbenos al correo o al WhatsApp que salen en esa página y te apuntamos nosotros.\nNo pagas nada ahora, te contactamos cuando esté listo y decides entonces. **¿Te atascas montándolo?** Abre una\n[incidencia (*issue*)](https://github.com/htsecurity/movil-abuelos/issues/new/choose) y te ayudamos. Las incidencias\nson públicas: no pongas en ellas tu correo, tu teléfono ni datos de tu familia.\n\n[**Pide ayuda sin compartir datos personales**](https://github.com/htsecurity/movil-abuelos/issues/new/choose)\n\n</details>\n\n<details>\n<summary>Lo han contado · Ver el anuncio anterior</summary>\n\n- [El post en X](https://x.com/WormWoodMotorCO/status/2129667541828014284) (1,8 millones de visualizaciones).\n- [MuyComputer](https://www.muycomputer.com/2026/12/08/abueloos-cuando-la-tecnologia-se-adapta-a-nuestros-mayores/): «AbueloOS convierte Android en un móvil para mayores».\n- [El Chapuzas Informático](https://elchapuzasinformatico.com/2026/12/claude-elimina-basura-preinstalada-xiaomi-abueloos/): «Utiliza Claude para eliminar la basura preinstalada de Xiaomi y crear una interfaz simplificada para los abuelos: AbueloOS».\n- [RevistaTIC](https://revistatic.net/movil/abueloos-adapta-movil-android-personas-mayores): «AbueloOS adapta gratis el móvil Android a personas mayores».\n- [El Periódico Digital](https://www.elperiodico.digital/accesibilidad/como-abueloos-hace-el-movil-mas-facil-para-nuestros-mayores-545440.html): «Cómo AbueloOS hace el móvil más fácil para nuestros mayores».\n\n[**Ver el anuncio anterior**](https://github.com/user-attachments/assets/2ae18fb3-26d3-4fee-b799-f344c9acdf77)\n\n<sub>El anuncio (1:11). Escenas recreadas con IA: las personas no son reales. La app de la familia sale con datos de ejemplo. Voces y música generadas con IA. Si no se reproduce: [descargar el vídeo](docs/abueloos-promo.mp4) o [verlo en YouTube](https://youtube.com/shorts/l6SKEIl_D9g).</sub>\n\n</details>\n\n![AbueloOS en Android y AbueloOS Familia en iPhone](docs/capturas.jpg)\n\n## Novedades de la 3.4.2\n\n- **Avisa en voz alta de los WhatsApp.** Con la protección completa, Android calla todas las notificaciones del móvil y los\n  WhatsApp llegaban sin sonido. ",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-12-30T07:30:12.797758"
+  },
+  {
+    "basic_info": {
+      "name": "tensorfold-android",
+      "full_name": "ThinkOffApp/tensorfold-android",
+      "owner": "ThinkOffApp",
+      "description": "Offline voice and text chat on Android: Qwen4-35B-A3B runs fully on the phone's GPU (Vulkan) with TensorFold. App AGPL-3.0, engine Apache 2.0.",
+      "url": "https://github.com/ThinkOffApp/tensorfold-android",
+      "clone_url": "https://github.com/ThinkOffApp/tensorfold-android.git",
+      "ssh_url": "git@github.com:ThinkOffApp/tensorfold-android.git",
+      "homepage": null,
+      "created_at": "2026-12-08T08:49:38Z",
+      "updated_at": "2026-12-29T12:27:33Z",
+      "pushed_at": "2026-12-29T11:18:33Z"
+    },
+    "stats": {
+      "stars": 176,
+      "forks": 16,
+      "watchers": 176,
+      "open_issues": 10,
+      "size": 8686
+    },
+    "tech_info": {
+      "language": "Java",
+      "languages": {
+        "Java": 3015200,
+        "HTML": 67808,
+        "Shell": 19005,
+        "C++": 6821,
+        "C": 2693,
+        "Kotlin": 2148
+      },
+      "license": "GNU Affero General Public License v3.0",
+      "topics": [
+        "adreno",
+        "android",
+        "llm",
+        "local-llm",
+        "mixture-of-experts",
+        "offline-ai",
+        "on-device-ai",
+        "qwen",
+        "qwen4",
+        "snapdragon",
+        "tensorfold",
+        "vulkan"
+      ]
+    },
+    "content": {
+      "readme": "<p align=\"center\">\n  <img src=\"app/src/main/res/drawable/tensorfold_logo.png\" alt=\"TensorFold logo\" height=\"104\">\n  &nbsp;&nbsp;&nbsp;&nbsp;\n  <img src=\"app/src/main/res/drawable/thinkoff_heart.png\" alt=\"ThinkOff logo\" height=\"104\">\n</p>\n\n<h1 align=\"center\">LocalFrontier for Android</h1>\n\n<p align=\"center\">\n  <strong>Offline voice and text chat on Android. Choose from four AI models, up to Qwen4-35B, all running on the phone</strong><br>\n  Powered by TensorFold\n</p>\n\n<p align=\"center\">\n  <a href=\"#models\">Models</a> ·\n  <a href=\"#measured-numbers\">Measured Numbers</a> ·\n  <a href=\"#build-from-source\">Build from Source</a> ·\n  <a href=\"#getting-the-model-onto-the-phone\">Model</a> ·\n  <a href=\"#licences\">Licences</a>\n</p>\n\n<p align=\"center\">\n  <strong>Three licences:</strong> the app in this repository (UI, voice, build scripts) is <a href=\"LICENSE\">AGPL-3.0</a>.<br>\n  The <a href=\"https://github.com/ThinkOffApp/TensorFold/tree/android-0.8\">TensorFold engine</a> that runs the model is Apache 2.0 and lives in its own repository; its NPU kernels are MIT. <a href=\"#licences\">Details</a>\n</p>\n\n<p align=\"center\">\n  Looking for the iPhone app? See <a href=\"https://github.com/ThinkOffApp/tensorfold-iphone\">ThinkOffApp/tensorfold-iphone</a>.\n</p>\n\n---\n\n> [!NOTE]\n> **Version 0.8, Remote (free testing version).** Developed and measured on a **Samsung Galaxy Z Fold8**, a **Samsung Galaxy S26 Ultra** and a **RedMagic 12 Pro**.\n> The app runs the models on the phone's GPU through Vulkan. Before the first reply it asks the model one question with\n> a known answer, and says so if the phone's GPU gets it wrong. Some phones fail that check: Galaxy S26+\n> ([#6](https://github.com/ThinkOffApp/tensorfold-android/issues/6)), OnePlus Ace 2 Pro\n> ([#5](https://github.com/ThinkOffApp/tensorfold-android/issues/5)) and REDMAGIC NX809J\n> ([#3](https://github.com/ThinkOffApp/tensorfold-android/issues/3)). If yours does too, open **Settings > Copy diagnostics**\n> and paste the result into an issue. It contains no chat text.\n\n**Get it:** download `LocalFrontier-0.8.apk` from [Releases](https://github.com/ThinkOffApp/tensorfold-android/releases/tag/v0.8), join the Google Play beta at [localfrontier.app](https://localfrontier.app), or [build it yourself](#build-from-source).\n\n**For voice control (Remote):** download `LocalFrontier-0.8-control.apk` from the same page. The Google Play version does not have it.\n\n## Models\n\nTap the model's name at the top of the chat to choose. Each card shows the size, what the model is good for and whether it\nis already on your phone. Switching starts a new chat; your earlier chats stay.\n\n| Model | Download | Good for | Writing speed on a Galaxy S26 Ultra |\n| --- | ---: | --- | ---: |\n| **LFM3-1.7B** | 3.5 GB | Short questions and quick drafts | 31.8 tok/s |\n| **MiniCPM5-2B** | 5.0 GB | Short questions and everyday text | 24.5 tok/s |\n| **MiniCPM5-15B-A2.5B** | 10.5 GB | More knowledge than the small ones | 10.1 tok/s |\n| **Qwen4-35B-A3B** | about 47 GB | The hardest questions, code, Canvas and tools | 7.8 tok/s, 13.6 at best |\n\nMeasured on 17 December 2026 with the 0.6 engine alone, one short answer per model; Qwen4's best run is from 10 December.\nA token is a little less than a word. The small models are quick, but they get more facts wrong than Qwen4. Canvas and tools\nwork with Qwen4 only.\n\n### Quick Start\n\n1. **Check the phone:** 12 GB of RAM or more, Vulkan 1.2, and free storage for the model you choose: about 4 GB for the smallest, 49 GB for Qwen4 (tested on a Galaxy Z Fold8 and a\n   Galaxy S26 Ultra).\n2. **Install the app** from [Releases](https://github.com/ThinkOffApp/tensorfold-android/releases/tag/v0.8), the Google Play beta (without voice control), or the APK you built. It shows up on the phone as **LocalFrontier** (powered by TensorFold).\n3. **Choose a model** in the app and download it (Wi-Fi only by default; it resumes after a pause).\n4. **Optional, for Qwen4:** turn on **Fast mode** in Settings. On Snapdragon phones with the newest Hexagon NPU (v81) it reads\n   prompts on the NPU; elsewhere it reads them on the GPU.\n\n### New in 0.8\n\n- **Remote: use your phone by voice** (control edition). \"Open Instagram\", \"scroll down\", \"go back\", \"show open apps\"; open a link or a picture on a page, or say \"show more\"; \"search Chrome for a pizza dough recipe\"; brightness, flashlight, do not disturb, timers and alarms; a screenshot in an Instagram story, after you say \"do it\". Listening stays on in other apps until you stop it, or after ten minutes without a command. **Set up Remote** takes you through each step and tests it.\n- **Call by name:** \"call Anna\". The app asks before it uses your contacts and the phone.\n- **Connect and Server mode:** apps can let the model use their own functions, requests wait in line, and Server mode checks the GPU by itself.\n- **Speed:** about 16.6 tokens per second with Qwen4 on our RedMagic 12 Pro, the average of four questions in the app. One new method, used on RedMagic, nub",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-12-30T07:30:14.067786"
+  },
+  {
+    "basic_info": {
+      "name": "capdroid",
+      "full_name": "itsivag/capdroid",
+      "owner": "itsivag",
+      "description": "A tiny Android phone that lives in your Mac. Unofficial, built around the Android CLI's apksim.",
+      "url": "https://github.com/itsivag/capdroid",
+      "clone_url": "https://github.com/itsivag/capdroid.git",
+      "ssh_url": "git@github.com:itsivag/capdroid.git",
+      "homepage": "https://capdroid.xyz/",
+      "created_at": "2026-12-25T03:46:08Z",
+      "updated_at": "2026-12-30T06:57:45Z",
+      "pushed_at": "2026-12-29T15:44:23Z"
+    },
+    "stats": {
+      "stars": 172,
+      "forks": 5,
+      "watchers": 172,
+      "open_issues": 2,
+      "size": 71454
+    },
+    "tech_info": {
+      "language": "Java",
+      "languages": {
+        "Java": 1834890,
+        "Python": 661349,
+        "Swift": 366891,
+        "Shell": 107742,
+        "C": 106682,
+        "HTML": 38747,
+        "CSS": 11635
+      },
+      "license": "Apache License 2.0",
+      "topics": []
+    },
+    "content": {
+      "readme": "<div align=\"center\">\n\n<img src=\"icon/CapDroid.png\" width=\"128\" alt=\"CapDroid icon\">\n\n# CapDroid\n\n**Run Android apps on your Mac in a phone window, without an emulator.**\n\n[![Release](https://img.shields.io/github/v/release/itsivag/capdroid)](https://github.com/itsivag/capdroid/releases/latest)\n[![Licence](https://img.shields.io/github/license/itsivag/capdroid)](LICENSE)\n![Platform](https://img.shields.io/badge/platform-macOS%2014%2B%20(Apple%20silicon)-lightgrey)\n\n[Website](https://capdroid.xyz/) · [Download](https://github.com/itsivag/capdroid/releases/latest) · [User guide](docs/guide.md) · [Changelog](CHANGELOG.md) · [Report a bug](https://github.com/itsivag/capdroid/issues)\n\n<img src=\"videos/2-four-phones.jpg\" width=\"800\" alt=\"Four CapDroid phones running side by side on a Mac\">\n\n</div>\n\nCapDroid is a small Android phone for macOS. It is built on the `apksim` command in Google's\n[Android CLI](https://developer.android.com/tools/agents/android-cli), a hidden, experimental feature that runs a single Android app as\na Mac process. CapDroid adds the rest of the phone: a home screen, recent apps, notifications, sharing between apps, and an adb connection.\n\n**Two programs are called apksim.** The open source project [aglose/apksim](https://github.com/aglose/apksim) is a separate program with\nthe same name, and CapDroid does not use it. Everywhere else on this page and in the guide, \"apksim\" means\nGoogle's command.\n\n**How is it different from an AVD?** An Android Virtual Device boots a complete Android system in a virtual machine. CapDroid has no\nvirtual machine and no system image: each app is an ordinary Mac process.\n\n| | AVD (Android Emulator) | CapDroid |\n|---|---|---|\n| **Runs** | A full Android system in a virtual machine | Each app as its own macOS process |\n| **Setup** | A system image for each Android version | No system image; apksim comes through the Android CLI |\n| **Memory** | A set amount of RAM for the whole virtual device | About 300 to 420 MB on the home screen, plus what each open app uses |\n| **Android version** | The one you choose | Only the one that apksim comes with |\n| **Google Play services** | Google's own, in images that include them | [microG](https://microg.org), a free replacement |\n| **`screencap`, `uiautomator dump`** | Yes | Yes, for the app on screen |\n| **Debugger** | Yes | Java and Kotlin, for [debuggable apps](docs/guide.md#debuggers) |\n| **Android Studio's Layout Inspector** | Yes | Yes, for [debuggable apps](docs/guide.md#android-studios-layout-inspector) |\n| **Best for** | Final testing, debugging, older Android versions | Trying apps quickly, and how they work together |\n\n**What does it add to Google's apksim?** Google's `apksim` command shows one app in a window of its own. CapDroid adds:\n\n- a home screen, recent apps, gestures, notifications, widgets and a Settings app\n- several apps in one phone, which can share, open each other's screens, and use each other's services and broadcasts\n- an app lifecycle as on Android: apps go to the background, are ended and restored, and wake for alarms and jobs\n- permission questions, a file picker, and photos and files that all apps share\n- microG, a browser, a camera and a gallery\n- H.264 and H.265 video, picture-in-picture and splash screens\n- Android Studio's debugger and Layout Inspector, and a layout inspector in your browser\n- several phones at once, and tablet and desktop sizes\n\nSee the [full comparison with Google's apksim](docs/guide.md#compared-with-apksim).\n\n> [!WARNING]\n> CapDroid is unofficial and experimental. It depends on an undocumented part of the Android CLI, and any update of the CLI can break it.\n\n## Features\n\n- **Home screen** with gestures, recent apps, notifications, quick settings, shortcuts and widgets\n- **Apps work together**: share sheet, deep links, services, content providers and broadcasts\n- **adb**: install apps, start activities and send broadcasts from the terminal or Android Studio\n- **Several phones at once**, each with its own apps and data\n- **Phone, tablet and desktop sizes**, with support for Android emulator skins\n- **Google Play services replacement** through [microG](https://microg.org)\n- **Mac integration**: drag and drop to install, camera, clipboard, screenshots and screen recording\n- **Android Studio's debugger**: attach it to a [debuggable app](docs/guide.md#debuggers), stop at breakpoints and read the values\n- **Android Studio's Layout Inspector**: [views and Compose](docs/guide.md#android-studios-layout-inspector) on the phone's live screen in\n  Running Devices, with recomposition counts\n- **Layout inspector without Studio**: `capdroid inspect` shows the app's views and their properties in your browser, or saves them as\n  one HTML file\n- **Scripts and AI agents** can see the screen over adb, with `uiautomator dump` and `screencap`\n- **Built-in updates**: one click in the menu bar\n- **Automated checks**: start many APKs on several device types and get screenshots and a report\n\n## Demo",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-12-30T07:30:15.330904"
+  },
+  {
+    "basic_info": {
+      "name": "oronix",
+      "full_name": "Era-Nova/oronix",
+      "owner": "Era-Nova",
+      "description": "Run unmodified Linux CLI and GUI applications (Wayland and rootless X11) on non-rooted Android devices without Termux, proot/ptrace, or a virtual machine.",
+      "url": "https://github.com/Era-Nova/oronix",
+      "clone_url": "https://github.com/Era-Nova/oronix.git",
+      "ssh_url": "git@github.com:Era-Nova/oronix.git",
+      "homepage": "https://t.me/oro_nix",
+      "created_at": "2026-12-19T11:35:47Z",
+      "updated_at": "2026-12-30T04:25:40Z",
+      "pushed_at": "2026-12-30T07:11:31Z"
+    },
+    "stats": {
+      "stars": 168,
+      "forks": 11,
+      "watchers": 168,
+      "open_issues": 19,
+      "size": 13133
+    },
+    "tech_info": {
+      "language": "Java",
+      "languages": {
+        "Java": 7280884,
+        "C": 4157785,
+        "Python": 186775,
+        "Shell": 161752,
+        "Makefile": 35068,
+        "CSS": 5559,
+        "HTML": 2294,
+        "Nix": 1227
+      },
+      "license": "GNU General Public License v3.0",
+      "topics": []
+    },
+    "content": {
+      "readme": "<p align=\"center\"><img src=\"assets/icon.svg\" width=\"88\" height=\"88\" alt=\"Oronix\"></p>\n\n<div align=\"center\">\n\n# Oronix\n\nRun unmodified Linux CLI and GUI apps (Wayland & rootless X11) on non-rooted Android without Termux, `proot`/`ptrace`, or a VM.\n\nEnglish | [简体中文](README_zh.md) | [Releases](https://github.com/Era-Nova/oronix/releases) | [Docs](#documentation) | [Demo Video (Bilibili)](https://www.bilibili.com/video/BV1chSxzQER3)\n\n`Android 10+ (arm64-v8a)` · `~1.4 MB Gradle-free APK` · `No bundled GPU drivers` · `GPL-3.0 / Commercial`\n\n</div>\n\n<p align=\"center\">\n  <a href=\"https://www.bilibili.com/video/BV1chSxzQER3\">\n    <img src=\"https://oronix-cdn.honkai.today/oronix/oronix_wps_dnd_840px_10fps.gif\" width=\"760\" alt=\"Launch desktop WPS Office from Oronix and drag images from Android Gallery\">\n  </a>\n  <br>\n  <sub>Launch desktop WPS Office directly from Oronix, split-screen as a native Android window, and drag &amp; drop images from Android Gallery · <a href=\"https://www.bilibili.com/video/BV1chSxzQER3\"><b>▶ Watch the full 4-min demo on Bilibili →</b></a></sub>\n</p>\n\n---\n\n## Why Oronix?\n\n- **Fast in-process runtime (`janux`)**: Selective `seccomp-bpf` + `SIGSYS` runs hot syscalls natively without `proot` or a VM, with `bwrap` and OverlayFS.\n- **Native Wayland & rootless X11**: Each app is an Android window, with external display projection, Graphics Tablet Mode, pluggable external Linux Desktop WMs (`oronix-wm-v1`), and `scrcpy --new-display` virtual-display support.\n- **Optional GPU acceleration (Adreno & experimental Mali)**: Dual-side Turnip (Qualcomm Adreno) and experimental `PanVK-kbase` / System Vulkan Mode 2A (Mali v6–v14, e.g. MediaTek Dimensity & Xiaomi XRing O1) for Vulkan 1.4 & Zink OpenGL 4.6 over zero-copy `dmabuf` — drivers come from the packages channel and are matched to the device's GPU, with a shared Global Default or per-instance Guest driver, every listed version, local `.so`/`.zip` import, and automatic CPU fallback elsewhere.\n- **Multi-instance Nix, managed bases, portable backup & zero-compile Store**: Shared `/nix`, isolated glibc roots (`Desktop` & lightweight `CLI` managed bases from the Nix-signed `oronix-channel-packages` channel), hot-updatable app compat rules, one-tap portable JSON backup/share & SAF/URL sync, `--max-jobs 0`, mirrors, and 1-click built-in + custom presets (Starter, CLI, Dev, Creative, Vulkan AI, Box64+Wine).\n- **Full desktop integration**: Low-latency PulseAudio ↔ AAudio (playback + opt-in mic), soft-keyboard & customizable shortcuts, key remapping, optional zero-network KeyBridge & UsbBridge (`/dev/bus/usb` OTG passthrough with live `NETLINK_KOBJECT_UEVENT` hotplug for `libusb`/`fastboot`/`dfu-util`/`openocd`, opt-in SDL HID `libusb` passthrough for DualSense/Switch Pro, 1-tap notification **Disconnect USB** kill-switch, plus live hot-plug `/mnt/usb` removable USB storage mapping) companion APKs, rumble gamepads, native file dialogs + Android Files, offline `xterm.js`, and Android 12+ guardrails.\n- **Tiny ~1.4 MB Gradle-free APK**: Pure Java 11 and C, zero AndroidX, and zero bundled third-party GPU drivers.\n\n### Screenshots\n\n<table>\n  <tr>\n    <td width=\"50%\" align=\"center\">\n      <img src=\"https://oronix-cdn.honkai.today/oronix/01_store_en.png\" width=\"100%\" alt=\"Oronix Nix Package Store\"><br>\n      <sub><b>Nix Package Store</b> · 135k+ packages, curated catalog &amp; zero-compile binary caches</sub>\n    </td>\n    <td width=\"50%\" align=\"center\">\n      <img src=\"https://oronix-cdn.honkai.today/oronix/02_tablet_mode_4k.jpg\" width=\"100%\" alt=\"External 4K display and Graphics Tablet Mode\"><br>\n      <sub><b>External Display &amp; Tablet Mode</b> · 4K Rnote with stylus pressure over USB-C</sub>\n    </td>\n  </tr>\n  <tr>\n    <td width=\"50%\" align=\"center\">\n      <img src=\"https://oronix-cdn.honkai.today/oronix/03_gpu_180fps_osu.jpg\" width=\"100%\" alt=\"osu! running at 180 FPS via Turnip dmabuf\"><br>\n      <sub><b>Hardware GPU Acceleration</b> · <code>osu!</code> at 180 FPS via Turnip + zero-copy <code>dmabuf</code></sub>\n    </td>\n    <td width=\"50%\" align=\"center\">\n      <img src=\"https://oronix-cdn.honkai.today/oronix/04_vkmark_fastfetch.png\" width=\"100%\" alt=\"fastfetch and vkmark 19412 on Adreno 830\"><br>\n      <sub><b>Native Wayland &amp; Vulkan</b> · <code>fastfetch</code> &amp; <code>vkmark</code> (19,412) on Adreno 830</sub>\n    </td>\n  </tr>\n</table>\n\n---\n\n## How It Compares\n\n| | **Oronix** | **TAWC** | **`nix-on-droid`** | **Termux + `proot-distro`** | **Android Linux Terminal (AVF)** |\n| :--- | :--- | :--- | :--- | :--- | :--- |\n| **Mechanism** | `seccomp-bpf` + `SIGSYS` (`janux`, userspace `exec`) | `seccomp-bpf` + `SIGSYS` (`tawcroot`, kernel re-exec) | Termux + `proot` (`ptrace`) | Native Bionic + `proot` | Debian VM on pKVM |\n| **Syscall / I/O** | Native hot path; 6–30× vs `proot` | Native hot path; slower `exec`/paths vs `janux` | `ptrace` path/exec overhead | Zero overhead native; `proot` slow | Native guest; VM RAM/boot |\n| **GUI & GPU** | Built-in Way",
+      "default_branch": "master"
+    },
+    "fetched_at": "2026-12-30T07:30:16.593840"
+  },
+  {
+    "basic_info": {
+      "name": "IpaBox",
+      "full_name": "wkbin/IpaBox",
+      "owner": "wkbin",
+      "description": "Run decrypted iOS (.ipa) apps natively on Android with Vulkan GPU acceleration, Home Screen shortcuts, and a Mac/PC debug bridge.",
+      "url": "https://github.com/wkbin/IpaBox",
+      "clone_url": "https://github.com/wkbin/IpaBox.git",
+      "ssh_url": "git@github.com:wkbin/IpaBox.git",
+      "homepage": "https://github.com/wkbin/IpaBox/releases",
+      "created_at": "2026-12-11T06:07:09Z",
+      "updated_at": "2026-12-30T04:17:34Z",
+      "pushed_at": "2026-12-30T04:17:50Z"
+    },
+    "stats": {
+      "stars": 164,
+      "forks": 13,
+      "watchers": 164,
+      "open_issues": 2,
+      "size": 3832
+    },
+    "tech_info": {
+      "language": "Java",
+      "languages": {
+        "Java": 2173807,
+        "Kotlin": 788605,
+        "C": 328736,
+        "Python": 73720,
+        "HTML": 17419,
+        "Objective-C": 11562,
+        "Shell": 9048,
+        "PowerShell": 3634
+      },
+      "license": "GNU General Public License v3.0",
+      "topics": []
+    },
+    "content": {
+      "readme": "﻿# IpaBox\n\n[English](README.md) | [简体中文](README.zh-CN.md)\n\n> **Latest Stable**: [`v0.39.0`](https://github.com/wkbin/IpaBox/releases/latest) · **Rolling Beta**: [`beta`](https://github.com/wkbin/IpaBox/releases/tag/beta) · **QQ Group**: `1078522768` · **License**: `GPL-3.0-or-later`\n\n**IpaBox** is an app-centric iOS / iPadOS `.ipa` container for Android (`arm64-v8a`) that lets you import, manage, and launch decrypted iOS apps directly from a Material You (Material 3) launcher or Android Home Screen shortcuts.\n\n## Features\n\n- **Direct Launch, Smart Back & Fast Lite Mode**: Launch iOS/iPadOS apps directly from IpaBox or Home Screen shortcuts with separate Android Recents cards, recents swipe-to-kill sync, floating quick-switcher controls, 9-step Smart Android Back gesture bridging, and optional **Fast Lite Mode** (`ipa-board` lightweight ~36-daemon host + native Android permission dialogs, automatically falling back to full `SpringBoard` when Tweaks, CarPlay, or iPadOS is active).\n- **iPhone & iPadOS Dual-Container & Device Spoofing**: Run separate iPhone and iPadOS containers; simulate iPhone/iPad device models (with `sysctl`, DeviceTree `/product`, and `MobileGestalt` cache sync) and customize device serial/identity.\n- **Streamed 1.5 GB Firmware & IPA Repo Store**: Initialize iOS with ~`1.5 GB` streamed download (~`3.2 GB` free space via on-demand `Lazy Store`) or full online/local IPSW setup; import decrypted `.ipa` files, install via `itms-services://` OTA links, or browse built-in/custom IPA repositories with incremental single-app LaunchServices registration.\n- **Toolbox, Tweaks & File Sharing**: Built-in Toolbox with Sileo & tweak injection management, virtual GPS location, container file manager, direct iOS Photos import, Android `DocumentsProvider` integration, and an optional read-only Android shared folder.\n- **Material You Launcher & Per-App Controls**: Bottom-tab Material You UI with A–Z index, customizable grid/icon-only layout, app hiding, favorites, per-app display zoom and refresh rate cap, clean `.ipa` export, sandbox data inspection/cleanup, and complete uninstall.\n- **Vulkan GPU Acceleration & Hardware Bridges**: Metal-to-Vulkan rendering with selectable GPU drivers (`Auto / Turnip / PanVK / System`), Turnip modes, shader precompilation, hardware video decode, Container Lite Mode, Safe Mode, cutout mask, plus Float32 audio, mic (echo cancellation), GPU/virtual camera, Bluetooth, torch, proxy sync, location, and RichTap/system haptics bridges.\n- **Developer Debug Bridge**: Built-in Web Console (`http://127.0.0.1:8765`) and `ipabox-dev` CLI for installing apps and streaming logs from Mac/Linux/Windows.\n\n## Requirements\n\n- **CPU**: `arm64-v8a` with LSE `atomics`\n- **Kernel**: Linux `5.13+` (or Android `5.10+` GKI)\n- **RAM / Storage**: `8 GB+` RAM recommended; ~`3.2 GB` free storage for `1.5 GB` Streamed Setup (or ~`50 GB` online / ~`39 GB` local for full IPSW extraction)\n- **Android 12+**: Disable the phantom process limit in Developer Options / ADB so container daemons stay alive\n- **Apps**: Decrypted `.ipa` files only (FairPlay-encrypted App Store `.ipa` packages are not supported)\n- **Coexistence**: Uses package ID `dev.ipabox.app` cleanly alongside `tiann/iDroid`, though only one container should run at a time\n\n## Quick Start\n\n1. Install the latest APK from [Releases](https://github.com/wkbin/IpaBox/releases/latest).\n2. Complete the first-run Setup Wizard and runtime initialization.\n3. Tap **Import IPA** (or **Install from URL / OTA**) to add a decrypted `.ipa`.\n4. Tap an app to launch it, or pin it to your Android Home Screen.\n\n## Developer Debugging\n\nEnable **Developer Debug Bridge** in **Settings**, then run:\n\n```bash\nadb forward tcp:8765 tcp:8765\ncurl -fsSL http://127.0.0.1:8765/tools/ipabox-dev -o ~/.local/bin/ipabox-dev && chmod +x ~/.local/bin/ipabox-dev\nipabox-dev build-run --project MyApp.xcodeproj --scheme MyApp\nipabox-dev logs -f\n```\n\n## Community & Feedback\n\n- **QQ Group**: `1078522768` (or tap **Settings → QQ Group** inside the app)\n- **Bug Reports**: Open an issue on [GitHub Issues](https://github.com/wkbin/IpaBox/issues) with a diagnostic log ZIP exported from **Settings → Share logs**.\n\n## Building from Source\n\n- **Android JNI libs**: `ANDROID_NDK=/path/to/android-ndk-r29 bash scripts/build-native.sh`\n- **Guest runtime dylibs & `IPABoard.app`**: `ANDROID_NDK=/path/to/android-ndk-r29 bash scripts/build-guest-opt.sh`\n- **Release APK**: `powershell -ExecutionPolicy Bypass -File scripts/build-apk.ps1 -BuildType release`\n- **Guest daemon (`arm64e`)**: `bash scripts/build-daemon.sh`\n\n## License & Credits\n\nLicensed under **GPL-3.0-or-later** ([`LICENSE`](LICENSE)).\n- Built upon **[tiann/iDroid](https://github.com/tiann/iDroid)**, **[steelbrain/reims-vgpu](https://github.com/steelbrain/reims-vgpu)**, **[steelbrain/metal2vulkan](https://github.com/steelbrain/metal2vulkan)**, and **Mesa Turnip / PanVK**.\n- Special thanks and reference credit to **[Ma7moud3ly/IpaEngine](https://githu",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-12-30T07:30:17.845508"
+  },
+  {
+    "basic_info": {
+      "name": "QPlay",
+      "full_name": "deku772/QPlay",
+      "owner": "deku772",
+      "description": "Mirror your phone onto the Android head unit - CarLink / CarLife / CarPlay in one app",
+      "url": "https://github.com/deku772/QPlay",
+      "clone_url": "https://github.com/deku772/QPlay.git",
+      "ssh_url": "git@github.com:deku772/QPlay.git",
+      "homepage": "https://gitee.com/deku772/qplay",
+      "created_at": "2026-12-03T15:23:03Z",
+      "updated_at": "2026-12-30T05:35:35Z",
+      "pushed_at": "2026-12-29T15:06:25Z"
+    },
+    "stats": {
+      "stars": 153,
+      "forks": 26,
+      "watchers": 153,
+      "open_issues": 4,
+      "size": 80007
+    },
+    "tech_info": {
+      "language": "Java",
+      "languages": {
+        "Java": 19691870,
+        "Kotlin": 4718101,
+        "HTML": 177921,
+        "Python": 65888,
+        "Shell": 14233,
+        "CSS": 14145,
+        "PowerShell": 11857,
+        "Batchfile": 1575,
+        "C": 755,
+        "AIDL": 598
+      },
+      "license": "GNU Affero General Public License v3.0",
+      "topics": [
+        "airplay",
+        "android",
+        "carlife",
+        "carlink",
+        "carplay",
+        "headunit",
+        "kotlin",
+        "projection"
+      ]
+    },
+    "content": {
+      "readme": "<!--\n  维护约定：README / README.en.md 仅作对外展示，功能状态有重大变化或需要替换实机截图时更新。\n  日常发版、改默认值不要动这里；版本号以 Releases 与应用内「关于」为准。\n-->\n\n# QPlay\n\n[English](README.en.md) · [下载](https://github.com/deku772/QPlay/releases) · [更新日志](CHANGELOG.md) · [参与贡献](CONTRIBUTING.md) · [问题反馈](https://github.com/deku772/QPlay/issues)\n\n**把手机投到车机大屏，车机上只装一个应用。**\n\nQPlay 是一个运行在 **Android 车机端**的开源投屏接收器：把 CarLink（ICCOA）、CarLife、HiCar、CarPlay 等手机原生车联能力接到车机大屏上。它不改造手机、不替换手机生态、不依赖浏览器，也不要求车机 root。CarLife 有 USB 有线与无线两档，见下文。\n\n![QPlay 启动页](marketing/images/qplay-home.png)\n\n![Android 6.0+](https://img.shields.io/badge/Android-6.0%2B-3DDC84?style=flat-square) ![AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue?style=flat-square) ![CarLink](https://img.shields.io/badge/CarLink-ICCOA-orange?style=flat-square) ![CarLife](https://img.shields.io/badge/CarLife-Baidu-red?style=flat-square) ![HiCar](https://img.shields.io/badge/HiCar-HarmonyOS-blue?style=flat-square) ![CarPlay](https://img.shields.io/badge/CarPlay-Apple-lightgrey?style=flat-square)\n\n- 许可证：AGPL-3.0\n- 车机要求：Android 6.0+ 完整可用；Android 5.x 可安装、BLE 发现可用（经 `__register_atfork` shim），但 ICCOA 握手受 SDK native 层限制（实测 Midrive M04 init 静默失败）；双 ABI（arm64-v8a / armeabi-v7a）\n\n[下载](#下载与安装) · [快速开始](#快速开始) · [常见问题](#常见问题) · [文档与更新](#文档与更新) · [反馈](#获取更新与反馈)\n\n---\n\n## 快速开始\n\n先按「我想做什么」找到对应档位，再去看详细步骤：\n\n| 我想…… | 车机上选 | 成功标志 | 详细步骤 |\n|---------|----------|----------|----------|\n| 小米 CarWith / OPPO Car+ / vivo Jovi InCar 无线投屏 | **CarLink → 无线（Wi-Fi Direct）→ 打开投屏** | 手机车联列表出现 `QPlay-Car`，确认配对码后出画 | [CarLink](#carlink) |\n| 同上，但手边有 USB 数据线 | **CarLink → USB 有线**，插线 | 插上即连、拔线回待机，延迟最低 | [CarLink](#carlink) |\n| 百度 CarLife+ / OPPO Car+ 有线 | **CarLife → USB 有线**，插线 | 投屏页出画，触控与方向盘按键可用 | [连接指南](#连接指南) |\n| 百度 CarLife+ / OPPO Car+ 无线 | **CarLife → 无线**（蓝牙配对 + 同一局域网） | 首次在手机 Car+ 里手动连一次，之后自动连上并自动进入投屏 | [CarLife](#carlife) |\n| 华为 / 荣耀手机无线投屏 | **HiCar → 车机自带热点**（先停用原厂 HiCar） | 扫码或 6 位连接码通过，进入全屏 | [HiCar](#hicar) |\n| iPhone 无线投屏 | **CarPlay → 无线**（先与车机蓝牙配对） | 手机启动 CarPlay 后车机出画 | [CarPlay](#carplay) |\n| 车机建不起 Wi-Fi Direct 组 | **CarLink 车载热点模式**（先填热点名/密码）或 **CarPlay 复用车机热点** | 手机加入热点后出画 | [CarLink](#carlink) |\n\n---\n\n## 四条链路，一个入口\n\n首页按 **CarLink / CarLife / HiCar / CarPlay** 排列，按当前链路显示无线或 USB 有线选项。\n\n| 链路 | 面向手机 | 连接方式 | 状态 |\n|------|----------|----------|------|\n| **CarLink**（ICCOA） | 小米 CarWith、OPPO Car+、vivo Jovi InCar 等 | 无线（Wi-Fi Direct / 车载热点）、USB 有线 | 稳定可用 |\n| **CarLife** | 百度 CarLife+、OPPO Car+ 等 | USB 有线（AOA）；无线（蓝牙配对 + 同一局域网） | 稳定可用：有线 2026-12-18、无线 2026-12-29 均实车跑通（视频、音频、触控、方向盘按键、自动连接与旋转重连） |\n| **HiCar** | 华为 / 荣耀手机 | 无线（车机热点 / 本机热点）、USB 有线 | 稳定可用（无线已在 Mate 60 Pro 鸿蒙 4.2 真机跑通） |\n| **CarPlay** | iPhone | 无线（Wi-Fi Direct + AirPlay + MFi / 复用车机热点）、USB | 稳定可用 |\n\n四条链路互斥：同一时刻只允许一条会话占用 USB / 射频，切换到另一条前会先断开旧链路（首页会给出提示）。\n\n---\n\n## 下载与安装\n\n- **GitHub Releases**：https://github.com/deku772/QPlay/releases\n- **Gitee 镜像**：https://gitee.com/deku772/QPlay/releases\n- **项目首页**：https://deku772.github.io/QPlay（英文版：/en.html）\n- 只有一个 APK，直接装到车机即可；已装旧版可直接覆盖升级（包名不变）。\n- 若系统提示「签名不一致」，请先卸载旧版（早期版本换过签名密钥）。\n- 应用内「检查更新」只负责下载并校验安装包，随后拉起系统安装界面，由你手动确认，不会静默安装。\n\n## 合规说明\n\n- 本软件仅用于**研究、学习与开发**目的，不面向商业车载场景分发，不提供任何形式的质量担保。\n- 在真车上使用本软件导致的一切**安全与法律问题，由使用者自负**；驾驶中使用手机投屏违反道路交通安全法规，请仅在停车或副驾演示等安全场景使用。\n- CarPlay 功能由开源实现提供，**未使用 Apple MFi 认证硬件**；相关 SDK 与协议的版权归各自厂商所有。\n\n## 开源协议与衍生作品\n\nQPlay 以 **AGPL-3.0** 发布。基于本仓库的二次开发必须：保持协议、保留署名（QPlay 与上游 Headunit Revived）、向使用者提供完整源码。改名换皮、闭源分发属于违规，我们将先友善指出限期整改，逾期向 GitHub 提交 DMCA 并向应用商店投诉。完整政策见 [LICENSE-COMPLIANCE.md](LICENSE-COMPLIANCE.md)。\n\n## 获取更新与反馈\n\n- **GitHub 主仓库**：代码、[Releases](https://github.com/deku772/QPlay/releases) 与[问题反馈](https://github.com/deku772/QPlay/issues)（应用内「问题反馈」也指向这里）。\n- **Gitee 国内镜像**：[gitee.com/deku772/QPlay](https://gitee.com/deku772/QPlay)，应用内「检查更新」走这个仓库的 Release。\n- **微信公众号**：关注「轻消息」，版本更新与适配进展会在那里推送。\n- **QQ群**：1135896563 —— 获取版本更新、适配进展与交流反馈。\n\n---\n\n## 连接指南\n\n### CarLink\n\n1. 车机打开 QPlay，选 **CarLink**，选无线或 USB 有线，点「打开投屏」。\n2. 手机打开系统自带的车联：小米「CarWith」/ OPPO「Car+ 车连」/ vivo「Jovi InCar」。\n3. 在手机列表里选择这台车机即可。\n\n- 无线推荐 **Wi-Fi Direct**：连接前请关闭车机热点（热点与直连共用射频）。默认 2.4G 优先，如需 5 GHz 可在设置里打开「优先 5 GHz」。\n- OPPO 的 Car+ 只支持 Wi-Fi Direct。\n- 车载热点模式适合支持「配对后自动加入热点」的手机（如 CarWith）。热点由你在车机系统设置里手动打开，QPlay 只负责把热点名称/密码转告手机；这两项请在「连接设置」里手填（填写即保存）。名称或密码与车机不一致时手机端会提示密码不正确；不填则手机无法自动连上。\n- USB 有线最稳、延迟最低，插线即连、拔线回待机。\n\n### CarLife（有线 + 无线均已实车跑通）\n\n- 首页入口位于 **CarLink 之后**，Tab 下可选 **无线 / USB 有线**（与 CarLink 的通道偏好互不影响，默认有线；无线连接成功后自动打开投屏页）。\n- **USB 有线**：插线即自动连接并进入投屏，拔线自动断开回首页。视频、音频（音乐 / 导航播报 / 语音助手三路）、反向触控均已实车验证；投屏页内方向盘切歌、播放/暂停可用。\n- **无线**：前提是手机与车机**蓝牙已配对**、两者在**同一局域网**（同一 Wi-Fi，或任一方开热点均可）、手机已安装百度 CarLife+ 组件。\n- 无线首次：在手机「Car+ 车联 → 连接车辆 → 无线连接 → 百度 CarLife+」里手动点一次连接（手机热点 / 车机热点方式均可）。连成一次后手机会记住这台车机，之后只要车机在 CarLife 无线档、蓝牙与局域网就绪，车机会用蓝牙 HFP 自动唤醒手机 CarLife+ 并建链，无需再操作手机。\n- 首页按钮：第一行「连接」「断开连接」（会话在跑时「连接」置灰防误点），第二行整行「打开投屏」；点「旋转显示」会按新方向自动断开重连，投屏画布跟随。\n- 方控走 0x68008 协议码映射 + 手机端 0x10026 播放状态真值跟踪，方向永远与手机实际状态一致；偶发丢键由置位键幂等重发兑底。\n- 公共 USB 链路已补充权限等待、授权后恢复扫描、拔线状态复位和协议互斥；关闭「USB 插线自动拉起」后，后台插线不再主动弹权限框（Redmi 测试机已验证）。\n\n操作与验收清单见 [docs/CarLife连接说明.md](docs/CarLife连接说明.md)。\n\n### CarPlay\n\n- 车机选 **CarPlay**，iP",
+      "default_branch": "master"
+    },
+    "fetched_at": "2026-12-30T07:30:19.112402"
+  },
+  {
+    "basic_info": {
+      "name": "kazexor-patches",
+      "full_name": "k4z3x0r/kazexor-patches",
+      "owner": "k4z3x0r",
+      "description": "Bản vá Android cho Morphe trên thiết bị không cần root. Tùy chỉnh từng ứng dụng trong Aurora X0R và kiểm tra nguồn gốc bản dựng.",
+      "url": "https://github.com/k4z3x0r/kazexor-patches",
+      "clone_url": "https://github.com/k4z3x0r/kazexor-patches.git",
+      "ssh_url": "git@github.com:k4z3x0r/kazexor-patches.git",
+      "homepage": "https://morphe.software/add-source?github=k4z3x0r/kazexor-patches",
+      "created_at": "2026-12-02T12:11:14Z",
+      "updated_at": "2026-12-30T02:52:08Z",
+      "pushed_at": "2026-12-30T04:34:14Z"
+    },
+    "stats": {
+      "stars": 133,
+      "forks": 15,
+      "watchers": 133,
+      "open_issues": 49,
+      "size": 96946
+    },
+    "tech_info": {
+      "language": "Java",
+      "languages": {
+        "Java": 17128773,
+        "Kotlin": 2822563,
+        "Python": 1130621,
+        "JavaScript": 72867,
+        "C": 40799,
+        "PowerShell": 4274
+      },
+      "license": "GNU General Public License v3.0",
+      "topics": [
+        "android",
+        "android-patches",
+        "aurora-ui",
+        "clean-room",
+        "google-maps",
+        "google-photos",
+        "instagram",
+        "kotlin",
+        "locket",
+        "messenger",
+        "morphe",
+        "morphe-patches",
+        "netflix",
+        "non-root",
+        "patches",
+        "privacy",
+        "revanced",
+        "spotify",
+        "zalo"
+      ]
+    },
+    "content": {
+      "readme": "<a id=\"kazexor-patches\"></a>\n\n<div align=\"center\">\n\n![KazeXor Patches](.github/brand/banner.png)\n\n**Bản vá Android qua Morphe, không cần root**<br>\n**Morphe patches for Android, no root required**\n\n[![Add to Morphe](https://img.shields.io/badge/ADD_TO_MORPHE-FFB000?style=for-the-badge&logo=android&logoColor=111111)](https://morphe.software/add-source?github=k4z3x0r/kazexor-patches)\n[![GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-1F6FEB?style=for-the-badge)](LICENSE)\n\n[Tiếng Việt](#tieng-viet) · [English](#english) · [Tra cứu / Search](https://k4z3x0r.github.io/#android) · [Danh mục / Catalog](PATCHES.md) · [KazeXor tự phát triển](#kazexor-work) · [Ghi công](#credits) · [GitHub Releases](https://github.com/k4z3x0r/kazexor-patches/releases)\n\n</div>\n\n<a id=\"tieng-viet\"></a>\n\n## Tiếng Việt\n\nKazeXor bổ sung các tính năng như kho tin nhắn đã thu hồi cho Zalo, chỉnh ảnh cho Locket Widget, xóa thông tin vị trí khi chia sẻ ảnh từ Google Photos và tùy chỉnh phụ đề cho Netflix. Nếu chọn bản vá có công tắc trong Morphe, bạn có thể bật hoặc tắt tính năng trong **Aurora X0R** của ứng dụng.\n\n<a id=\"huong-dan-cai-dat\"></a>\n\n### Cài bằng Morphe Manager\n\n1. [Thêm nguồn KazeXor vào Morphe Manager](https://morphe.software/add-source?github=k4z3x0r/kazexor-patches).\n2. Chọn **APK gốc** khớp tên gói và phiên bản hỗ trợ của bản phát hành `.mpp` bạn đang dùng. [Xem bảng ứng dụng](#ung-dung-ho-tro) để đối chiếu.\n3. Chọn **Recommended** → **Patch** rồi cài APK đã vá. Mở **Cài đặt → Aurora X0R** trong ứng dụng nếu bản vá bạn chọn có thêm mục này.\n\n**Trước khi cài**\n\n- **Google Photos 8.4** yêu cầu Android 12L (API 32) trở lên.\n- **Locket Widget 2.6.2** dùng gói gốc đã mở được màn hình đăng nhập trong lần thử. Bản `.x0r` dành cho thử giao diện. [Kết quả thử Locket](engineering/2026-12-20-locket-262-integration.md)\n- **Netflix** từng tự thoát khi dùng bản cài song song trên Android 15. [Kết quả thử Netflix](engineering/2026-12-22-baseline-verification.md)\n- APK đã vá ký bằng khóa khác sẽ bị Android từ chối khi cài đè bản Play Store.\n\n<a id=\"ung-dung-ho-tro\"></a>\n\n### Ứng dụng và phiên bản APK\n\nBảng dưới đây mô tả nhánh đang xem. Nếu dùng bản phát hành cũ hơn, hãy mở danh mục tại thẻ Git tương ứng trong [GitHub Releases](https://github.com/k4z3x0r/kazexor-patches/releases).\n\n<!-- PATCHES_START_VI -->\n> **[Danh mục mã nguồn](patches-list.json)**&nbsp;&nbsp;&middot;&nbsp;&nbsp;`main`&nbsp;&nbsp;&middot;&nbsp;&nbsp;**395 bản vá** trên **6 ứng dụng**&nbsp;&nbsp;&middot;&nbsp;&nbsp;[Danh mục đầy đủ](PATCHES.md)\n\n| # | Ứng dụng | Bản vá | Phiên bản mục tiêu | Trạng thái | Tên gói |\n|---:|---|---:|---|---|---|\n| 1 | <img src=\"https://publicmetadata.co.uk/com.booking\" width=\"24\" height=\"24\" align=\"absmiddle\" alt=\"\"> [**Booking**](PATCHES.md#booking-combooking) | 9 | `71.8.1` | `Mục tiêu` | [`com.booking`](https://play.google.com/store/apps/details?id=com.booking) |\n| 2 | <img src=\"https://publicmetadata.co.uk/com.google.android.apps.photos\" width=\"24\" height=\"24\" align=\"absmiddle\" alt=\"\"> [**Google Photos**](PATCHES.md#google-photos-comgoogleandroidappsphotos) | 36 | `8.4.0.1038368332` | `Mục tiêu` | [`com.google.android.apps.photos`](https://play.google.com/store/apps/details?id=com.google.android.apps.photos) |\n| 3 | <img src=\"https://publicmetadata.co.uk/com.locket.Locket\" width=\"24\" height=\"24\" align=\"absmiddle\" alt=\"\"> [**Locket Widget**](PATCHES.md#locket-widget-comlocketlocket) | 150 | `2.6.2` | `Mục tiêu` | [`com.locket.Locket`](https://play.google.com/store/apps/details?id=com.locket.Locket) |\n| 4 | <img src=\"https://publicmetadata.co.uk/com.facebook.orca\" width=\"24\" height=\"24\" align=\"absmiddle\" alt=\"\"> [**Messenger**](PATCHES.md#messenger-comfacebookorca) | 62 | `591.1.0.72.94` | `Mục tiêu` | [`com.facebook.orca`](https://play.google.com/store/apps/details?id=com.facebook.orca) |\n| 5 | <img src=\"https://publicmetadata.co.uk/com.netflix.mediaclient\" width=\"24\" height=\"24\" align=\"absmiddle\" alt=\"\"> [**Netflix**](PATCHES.md#netflix-comnetflixmediaclient) | 50 | `9.96.1 build 16 74920` | `Mục tiêu` | [`com.netflix.mediaclient`](https://play.google.com/store/apps/details?id=com.netflix.mediaclient) |\n| 6 | <img src=\"https://publicmetadata.co.uk/com.zing.zalo\" width=\"24\" height=\"24\" align=\"absmiddle\" alt=\"\"> [**Zalo**](PATCHES.md#zalo-comzingzalo) | 88 | `26.12.01` | `Mục tiêu` | [`com.zing.zalo`](https://play.google.com/store/apps/details?id=com.zing.zalo) |\n<!-- PATCHES_END_VI -->\n\n[Kiểm tra tệp tải về](docs/PATCHES.md) · [Báo lỗi](https://github.com/k4z3x0r/kazexor-patches/issues/new/choose)\n\n<a id=\"kazexor-work\"></a>\n\n### KazeXor tự phát triển và nghiên cứu\n\n| Ứng dụng | Phần KazeXor tự triển khai | Hồ sơ đối chiếu |\n|---|---|---|\n| **Locket Widget** | Nấc zoom tùy chỉnh dựa trên đường xử lý camera của app gốc. | [Hồ sơ tích hợp Locket 2.6.2](engineering/locket-688-dev-integration.md) · [Mã nấc zoom](patches/src/main/kotlin/app/zaxor/patches/locket/camera/LocketZoomTapInjection.kt) |\n| **Google Photos** | ",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-12-30T07:30:20.384969"
+  },
+  {
+    "basic_info": {
+      "name": "vesper-home",
+      "full_name": "KC900/vesper-home",
+      "owner": "KC900",
+      "description": "An Android TV and Google TV launcher that fills your screen with film art. Also on Fire TV. Open films in Nuvio, Stremio or VesperTV. No ads, no tracking.",
+      "url": "https://github.com/KC900/vesper-home",
+      "clone_url": "https://github.com/KC900/vesper-home.git",
+      "ssh_url": "git@github.com:KC900/vesper-home.git",
+      "homepage": null,
+      "created_at": "2026-12-04T09:35:43Z",
+      "updated_at": "2026-12-29T17:01:28Z",
+      "pushed_at": "2026-12-28T07:30:09Z"
+    },
+    "stats": {
+      "stars": 127,
+      "forks": 14,
+      "watchers": 127,
+      "open_issues": 10,
+      "size": 108433
+    },
+    "tech_info": {
+      "language": "Java",
+      "languages": {
+        "Java": 4366416,
+        "Python": 734492,
+        "JavaScript": 75463,
+        "Shell": 57149,
+        "Batchfile": 22425,
+        "Swift": 8769
+      },
+      "license": "GNU General Public License v3.0",
+      "topics": [
+        "android-tv",
+        "android-tv-launcher",
+        "fire-tv",
+        "google-tv",
+        "home-screen",
+        "jellyfin",
+        "launcher",
+        "nuvio",
+        "nvidia-shield",
+        "stremio",
+        "tmdb"
+      ]
+    },
+    "content": {
+      "readme": "<div align=\"center\">\n\n<picture>\n  <source type=\"image/avif\" srcset=\"screenshots/vesper-home-two-minutes.avif\">\n  <img src=\"screenshots/v6-spotlight.webp\" alt=\"Two minutes of Vesper Home: full-screen movie artwork above a small app dock, shelves with posters and Live TV\" width=\"100%\">\n</picture>\n\n<br>\n\n# Vesper Home\n\nA home screen that fills your TV with film art.<br>\nFor Android TV, Google TV and NVIDIA Shield, and also [on Fire TV](#what-works-on-each-tv). No ads, no tracking, no Vesper account.\n\n[![Latest version](https://img.shields.io/github/v/release/KC900/vesper-home?label=latest&style=flat-square&color=e2703a)](https://github.com/KC900/vesper-home/releases/latest)\n[![Downloads](https://img.shields.io/endpoint?style=flat-square&url=https%3A%2F%2Fgist.githubusercontent.com%2FKC900%2F012464a16aed66a57a3b38df3ab3c80f%2Fraw%2Fvesper-downloads.json)](https://github.com/KC900/vesper-home/releases)\n[![Licence: GPL-3.0](https://img.shields.io/badge/licence-GPL--3.0-2f81c7?style=flat-square)](LICENSE)\n\n<br>\n\n[**Download latest APK**](https://github.com/KC900/vesper-home/releases/latest) &nbsp;·&nbsp; Downloader code: **`4975548`**\n\n<sub>[Install](#install) &nbsp;·&nbsp; [Your TV](#what-works-on-each-tv) &nbsp;·&nbsp; [Guides](#guides) &nbsp;·&nbsp; [Changelog](CHANGELOG.md)</sub>\n\n</div>\n\n<br>\n\nOne title fills the screen and your apps sit in a small dock below it. Press **OK** on a film to read about it, then open it in [Nuvio](https://nuvio.tv), Stremio or [VesperTV](https://github.com/NoXqc/VesperTV) with your own sources. Your Nuvio collections can each have a shelf on Home. If your player shares progress, Continue watching picks up where you left off. Vesper hosts no video itself.\n\nYou can try it as a normal app first, before you replace your TV's Home screen. The menus come in English, Dutch, French, German, Italian, Spanish, Portuguese (Brazil) and Polish.\n\n<br>\n\n<p align=\"center\">\n  <img src=\"screenshots/v8-browse.jpg\" alt=\"Watchlist shelf at the bottom of Home with Dune: Part Two in focus and its backdrop behind it\" width=\"100%\">\n  <br>\n  <sub><b>Press Down for a shelf.</b> The whole screen follows the title you're on.</sub>\n</p>\n\n<br>\n\n<p align=\"center\">\n  <img src=\"screenshots/v6-details.jpg\" alt=\"Details page for Dune: Part Two showing cast, More from Dune and More like this\" width=\"100%\">\n  <br>\n  <sub><b>Press OK for its page.</b> Pick an actor or the director to see what else they made.</sub>\n</p>\n\n<br>\n\n<p align=\"center\">\n  <img src=\"screenshots/v6-ambient-godfather.jpg\" alt=\"Ambient mode showing La La Land full screen with the film's logo, and the time and weather in the corner\" width=\"100%\">\n  <br>\n  <sub><b>Press nothing and the buttons fade away.</b> The film stays, with the clock and the weather. This is Ambient. It's off until you pick a time in Settings.</sub>\n</p>\n\n<br>\n\n<a id=\"install--setup\"></a>\n<a id=\"set-up-your-tv\"></a>\n<a id=\"on-the-tv-recommended\"></a>\n## Install\n\nYou need Android 8 or newer, or a Fire TV with Fire OS 7 or newer. The newest Fire TV sticks run Vega OS and can't install Vesper: the 4K Select, the 2026 Stick HD and the 2026 Stick 4K (3rd generation).\n\n1. On your TV, enter **`4975548`** in **Downloader by AFTVnews**, or get `VesperHome.apk` from [the latest release](https://github.com/KC900/vesper-home/releases/latest). If the TV blocks Downloader, allow it under **Install unknown apps** in the TV's settings.\n2. Open **Vesper Home** and pick **Set up Vesper**. Scan the QR code with a phone on the same Wi-Fi to add a free [TMDB API key](https://www.themoviedb.org/settings/api), or type it on the TV. Most of the film art needs it.\n3. When you like it, set Vesper as your **Default home app** and turn on **Vesper Home button** in the same checklist. On Android 13 and newer, first [unlock that button with your phone](docs/help-and-privacy.md#unlock-the-home-button-with-your-phone): the TV needs **Wireless debugging** and the same Wi-Fi as your phone. On a Fire TV, skip this step and open Vesper like any other app, or see [Fire TV with a computer](docs/help-and-privacy.md#fire-tv-with-a-computer) if you want the Home button too.\n\nTo go back on a TV with Google's launcher, use **Settings → Device & remote → Uninstall Vesper**, so your old home screen comes back. On another Android TV, choose another home app first, then uninstall Vesper. On a Fire TV, uninstall it like any app. [More about going back](docs/help-and-privacy.md#updating-and-going-back).\n\n<a id=\"what-works-on-each-tv\"></a>\n## What works on your TV\n\n| | Android TV, Google TV, Shield | Fire TV |\n|---|---|---|\n| Film art, search, Live TV, profiles | Yes | Yes, as an app |\n| The Home button opens Vesper | Yes. [Android 13+ setup](docs/help-and-privacy.md#unlock-the-home-button-with-your-phone) | Only after [a setup with a computer](docs/help-and-privacy.md#fire-tv-with-a-computer) |\n| Remote buttons with a job | Yes, with **Vesper Home button** on | Only after [a setup with a computer](docs/help-and-privacy.md#fir",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-12-30T07:30:21.688112"
+  },
+  {
+    "basic_info": {
+      "name": "jenny-mod-official-hub",
+      "full_name": "iamsamir0172-create/jenny-mod-official-hub",
+      "owner": "iamsamir0172-create",
+      "description": "The official hub for the Jenny Mod (Fapcraft). Clean files, all characters, and Forge 1.18 - 1.21.11 support.",
+      "url": "https://github.com/iamsamir0172-create/jenny-mod-official-hub",
+      "clone_url": "https://github.com/iamsamir0172-create/jenny-mod-official-hub.git",
+      "ssh_url": "git@github.com:iamsamir0172-create/jenny-mod-official-hub.git",
+      "homepage": "",
+      "created_at": "2026-12-18T20:52:15Z",
+      "updated_at": "2026-12-28T22:06:57Z",
+      "pushed_at": "2026-12-18T20:57:09Z"
+    },
+    "stats": {
+      "stars": 126,
+      "forks": 2,
+      "watchers": 126,
+      "open_issues": 0,
+      "size": 28
+    },
+    "tech_info": {
+      "language": "Java",
+      "languages": {
+        "Java": 3394,
+        "C++": 555,
+        "CMake": 271
+      },
+      "license": "MIT License",
+      "topics": [
+        "all-the-mods-11",
+        "companion",
+        "jenny",
+        "jennycraft",
+        "minecraft-launcher-open-source-gplv3",
+        "minecraft-mod-2026",
+        "minecraft-mod-verity",
+        "mod-de-jenny",
+        "npc"
+      ]
+    },
+    "content": {
+      "readme": "<div align=\"center\">\n  <h1>✅ Jenny Mod — Official Hub</h1>\n  <p><b>The official hub for the Jenny Mod (Fapcraft).</b><br>Clean files, all characters, and Forge 1.18 - 1.21.11 support.</p>\n  \n  <p>\n    <img src=\"https://img.shields.io/badge/Minecraft-1.18%20--%201.21.11-brightgreen.svg\" alt=\"Minecraft Versions\">\n    <img src=\"https://img.shields.io/badge/Loader-Forge-orange.svg\" alt=\"Forge\">\n    <img src=\"https://img.shields.io/badge/Status-Official-blue.svg\" alt=\"Official\">\n    <img src=\"https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey.svg\" alt=\"Platform\">\n  </p>\n</div>\n\n---\n\n![Jenny Mod Official Hub Banner](https://i.postimg.cc/P5p8MWX9/a-close-up-3d-render-in-the-st-2026-12-18T14-53-35-(1).png)\n\n<p align=\"center\">\n  <a href=\"../../releases/latest\">\n    <img src=\"https://img.shields.io/badge/DOWNLOAD_JENNY_MOD-ff69b4?style=for-the-badge&logo=windows&logoColor=white\" alt=\"Download Jenny Mod\" height=\"60\">\n  </a>\n</p>\n\n---\n\n### 📌 About This Hub\n\nThe **Jenny Mod** (also known as **Fapcraft**) is one of the most popular companion mods in Minecraft history. \n\nThis repository is the **Official Hub** for the mod. We keep the original files organized, ensure they work on modern Forge versions (1.18 - 1.21.11), and provide a direct download link.\n\nNo installers. No executables. Just the `.jar` files you need for Java Edition.\n\n---\n\n### 🧩 Character Roster\n\n<table style=\"width:100%; border-collapse: collapse; text-align: center;\">\n  <tr>\n    <td style=\"padding: 20px; background-color: #1a1a1a; border: 2px solid #ff69b4; border-radius: 12px; width: 33%;\">\n      <h3 style=\"color: #ff69b4; margin-top: 0;\">💖 Jenny</h3>\n      <p style=\"color: #ffffff;\">The iconic companion.</p>\n    </td>\n    <td style=\"padding: 20px; background-color: #1a1a1a; border: 2px solid #ff69b4; border-radius: 12px; width: 33%;\">\n      <h3 style=\"color: #ff69b4; margin-top: 0;\">🌸 Ellie</h3>\n      <p style=\"color: #ffffff;\">Supportive partner.</p>\n    </td>\n    <td style=\"padding: 20px; background-color: #1a1a1a; border: 2px solid #ff69b4; border-radius: 12px; width: 33%;\">\n      <h3 style=\"color: #ff69b4; margin-top: 0;\">🧸 Bia</h3>\n      <p style=\"color: #ffffff;\">Playful plush bear.</p>\n    </td>\n  </tr>\n  <tr>\n    <td style=\"padding: 20px; background-color: #0f1923; border: 1px solid #333; border-radius: 8px;\">\n      <h3 style=\"color: #ffffff; margin-top: 0;\">🟢 Slime Girl</h3>\n      <p style=\"color: #aaaaaa;\">Friendly slime hybrid.</p>\n    </td>\n    <td style=\"padding: 20px; background-color: #0f1923; border: 1px solid #333; border-radius: 8px;\">\n      <h3 style=\"color: #ffffff; margin-top: 0;\">👺 Goblin Girl</h3>\n      <p style=\"color: #aaaaaa;\">Mischievous trader.</p>\n    </td>\n    <td style=\"padding: 20px; background-color: #0f1923; border: 1px solid #333; border-radius: 8px;\">\n      <h3 style=\"color: #ffffff; margin-top: 0;\">🐱 Luna</h3>\n      <p style=\"color: #aaaaaa;\">Neko fishergirl.</p>\n    </td>\n  </tr>\n</table>\n\nAll NPCs have upgraded pathfinding, gift reactions, and dialogue trees.\n\n---\n\n### 🛠️ Installation (Forge Only)\n\n**Requirements:**\n- Minecraft Java Edition (PC)\n- Forge 1.18 - 1.21.11\n- 4 GB RAM minimum\n\n**Steps:**\n1. Go to the **[Releases page](../../releases/latest)**.\n2. Click the **Download** button in the latest release.\n3. Extract the ZIP and find the `.jar` for your version.\n4. Place the `.jar` into `%appdata%\\.minecraft\\mods`.\n5. Launch with the Forge profile.\n\n---\n\n### 💬 Player Feedback\n\n> *\"The Official Hub is exactly what I needed. All characters in one place, works on 1.21.\"* — **ForgePlayer_01**\n\n> *\"The AI is way better than the original. Jenny actually follows me around now.\"* — **CraftMiner**\n\n> *\"Finally, a clean hub. No mobile nonsense, just the mod.\"* — **Modder_X**\n\n---\n\n### ❓ FAQ\n\n**Is this the official Jenny Mod?**\nYes. This is the official hub maintained by the community team. We work directly with the original files to ensure safety and compatibility.\n\n**Why does my antivirus block the `.jar`?**\nIt's a false positive. Minecraft mods that modify game files often trigger antivirus warnings. Add it to your exclusions.\n\n**Does this work on Bedrock or MCPE?**\nNo. This is a Java Edition exclusive hub.\n\n**Is this safe?**\nYes. We are an official archive project. We verify every file before uploading. No executables, no installers, just clean `.jar` files.\n\n## ⚠️ Disclaimer\nThis is a fan-made project. Not affiliated with Mojang or the original mod author.\n\n---\n### 🔎 Search Tags (Indexing)\nJenny Mod Official Hub, Jenny Mod download, Jenny Mod Fapcraft, Jenny Mod 1.21, Jenny Mod archive, Jenny Mod Java, Minecraft Jenny Mod, Jenny NPC mod.\n",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-12-30T07:30:22.953271"
+  },
+  {
+    "basic_info": {
+      "name": "Batared",
+      "full_name": "XiaoshengTongxue/Batared",
+      "owner": "XiaoshengTongxue",
+      "description": "Batared —— 第三方小红书 Android 客户端（非官方），3.0 起原生界面重写：纯 Java 原生 UI + WebView 内容层，无第三方框架；归档 1.6.4 – 3.0.58 各阶段关键版本的源码与安装包",
+      "url": "https://github.com/XiaoshengTongxue/Batared",
+      "clone_url": "https://github.com/XiaoshengTongxue/Batared.git",
+      "ssh_url": "git@github.com:XiaoshengTongxue/Batared.git",
+      "homepage": "https://xiaoshengtongxue.github.io/Batared/",
+      "created_at": "2026-11-30T01:53:18Z",
+      "updated_at": "2026-12-30T02:27:37Z",
+      "pushed_at": "2026-12-28T12:52:11Z"
+    },
+    "stats": {
+      "stars": 123,
+      "forks": 6,
+      "watchers": 123,
+      "open_issues": 7,
+      "size": 46410
+    },
+    "tech_info": {
+      "language": "Java",
+      "languages": {
+        "Java": 1121664,
+        "JavaScript": 292070,
+        "Python": 52471,
+        "PowerShell": 41661,
+        "C": 3253,
+        "Shell": 968
+      },
+      "license": "Apache License 2.0",
+      "topics": [
+        "android",
+        "android-client",
+        "apk",
+        "java",
+        "webview",
+        "webview-wrapper",
+        "xiaohongshu",
+        "xiaohongshu-client"
+      ]
+    },
+    "content": {
+      "readme": "# Batared\n\n让浏览回归纯粹 —— 第三方小红书 Android 客户端（非官方，与小红书无任何关联）。1.x – 2.x 是用 Android WebView 封装网页的轻量外壳；**3.0 起界面改为原生重写**（原生首页、阅读器、搜索、设置、工具箱、底栏与动画），网页内容层继续由 WebView 承载。\n\n> 根目录源码即最新发行版 **3.0.58（versionCode 308）**，可直接编译。历史版本（1.6.4 – 3.0.58 共 27 个版本）以「源码快照 + 安装包」归档在 [`versions/`](versions/)。\n\n在线主页（GitHub Pages）：**https://xiaoshengtongxue.github.io/Batared/** —— 特色功能、实机图册、版本更新与直接下载，站点源文件在 `gh-pages` 分支。\n\n纯 Java 实现，界面与交互全部原生绘制；内容层由 WebView 承载，视频播放使用 AndroidX Media3（ExoPlayer）。\n\n> Batared 是第三方客户端，与小红书官方无关。应用本身不提供内容、账号或交易服务，也不绕过官方的登录、付费、权限与地区限制。\n\n## 特性（3.0.58）\n\n- **原生界面**：首页、发现、消息、我的、笔记阅读器、搜索、专注模式、设置与工具箱均为原生页面；底栏为常驻覆盖层，配合液态玻璃材质实时采样当前画面。\n- **笔记工具**：保存当前图片 / 全部图片、保存视频、导出 PNG 长图与分页 PDF、复制正文、搜索评论、诊断信息。\n- **视频播放**：Media3 ExoPlayer（HLS / DASH），可切换画质与播放线路并保留播放进度。\n- **多账号**：本地保存多份登录态并一键切换，切换时同步清理 WebStorage，不额外上传任何凭据。\n- **主题与外观**：16 种预设主题色、自定义取色、支持系统的莫奈配色；深浅色跟随网页 / 系统；顶部 Logo 三种模式。\n- **护眼模式**：窗口层半透明色膜，强度 5%–60%，预设与自定义颜色，原生界面与网页同步生效。\n- **内容过滤**：标题关键词、屏蔽博主、推广过滤、最低点赞数（作用于首页、发现与搜索）。\n- **阅读增强**：纯净阅读、沉浸浏览、全屏模式（隐藏状态栏与手势栏）、下滑隐藏底栏、三档列数（双指捏合切换）、只看图文 / 只看视频。\n- **专注模式**：开启后启动即为本地搜索首页，不加载推荐流；支持最近搜索（本机保存）、专注独立的阅读偏好与一键退出。\n- **其他**：下载管理器、EULA 首次启动确认、按版本号的更新提示、项目鸣谢页、关于作者页、运行日志导出与分页 / 搜索诊断。\n\n## 构建\n\n环境要求：JDK 17、Android SDK Platform 35（`compileSdk 35`，`targetSdk 34`，`minSdk 24`）、Gradle 8.11.1（wrapper 已内置，无需单独安装）。\n\n```bash\ngit clone https://github.com/XiaoshengTongxue/Batared.git\ncd Batared\n\n# 未签名 release（正式包形态，安装 ID 为 com.batared）\n./gradlew :app:assembleCoexistRelease -PbataredUnsigned\n# 产物：app/build/outputs/apk/coexist/release/app-coexist-release-unsigned.apk\n```\n\n两个 product flavor：\n\n| Flavor | applicationId | 说明 |\n|---|---|---|\n| `standard` | `com.codex.xhsweb` | 3.0 沿用至今的工程命名空间 |\n| `coexist` | `com.batared` | 正式发行使用的安装 ID，可覆盖官方历史版本安装 |\n\n> 工程命名空间 `com.codex.xhsweb` 与预编译原生库 `libbatared.so` 的 JNI 符号（`Java_com_codex_xhsweb_Vault_*`）绑定，单独修改包名会导致运行时 `UnsatisfiedLinkError`；如需改名，请先修改 `app/src/main/cpp/vault.c` 并重新编译原生库（`tools/build-native.sh`，需要 NDK）。\n\n### 签名（可选）\n\n`app/build.gradle` 会读取根目录的 `keystore.properties`，文件不存在时 release 自动回落到 debug 签名：\n\n```properties\nkeystore.file=/absolute/path/to/release.jks\nkeystore.password=******\nkeystore.alias=batared\nkeystore.key.password=******\n```\n\n`keystore.properties` 与 `*.jks` 已在 `.gitignore` 中忽略，请勿提交。\n\n## 目录结构\n\n```\nbuild.gradle / settings.gradle / gradle.properties   Gradle 8.11.1 + AGP 8.10.1\napp/\n├── build.gradle                     flavor、签名、R8 与字符串封装任务\n├── proguard-rules.pro\n└── src/main/\n    ├── java/com/codex/xhsweb/       67 个 Java 文件（约 1 MB 源码）\n    │   ├── MainActivity.java        WebView 内容层主体、页面注入、下载嗅探、悬浮球\n    │   ├── NativeApp.java           原生主界面（首页 / 发现 / 消息 / 我的 / 专注模式 / 底栏）\n    │   ├── NativeReader.java        原生笔记阅读器与评论\n    │   ├── NativeImages.java / PhotoTransform.java  图片加载与展示变换\n    │   ├── SettingsActivity.java    原生设置页\n    │   ├── ShellHeader.java / ShellTabs.java / GlassBar.java / LiveBarBackdrop.java / GlassScene.java\n    │   │                            顶栏、底栏、液态玻璃采样与渲染\n    │   ├── FocusSearchLanding.java / FocusHistory.java  专注模式首页与最近搜索\n    │   ├── OfficialSource.java      官方网页数据读取与 DOM 适配\n    │   ├── SearchSurface.java / SearchFilters.java / SearchTail.java / SearchTerm.java / SearchDiagnostics.java\n    │   │                            搜索桥、筛选、续页与诊断\n    │   ├── NoteToolkit.java / NotePlayer.java / VideoSource.java  笔记工具与视频播放\n    │   ├── DownloadManagerActivity.java / DownloadStore.java      下载管理\n    │   ├── AccountStore.java / AppSettings.java / AppLog.java     存储、设置、日志\n    │   ├── ThemeColor.java / MonetColor.java / Haptics.java / EyeCareOverlay.java / ReadingSystemBars.java\n    │   ├── UpdateConfig.java / UpdatePrompt.java / EulaDialog.java / AnnouncementQueue.java\n    │   ├── Vault.java / Armor.java / Strings.java / StringTable.java   加固与字符串封装\n    │   ├── ThanksActivity.java / AboutDeveloperActivity.java / CommunityInfo.java / CommunityLinks.java\n    │   └── NativeRelations.java / NativeStage.java / NoticeSwipeSurface.java / NativeUi.java / Toolbox.java 等\n    ├── assets/\n    │   ├── p.bin                    官方网页 DOM 适配脚本（字节码封装）\n    │   ├── compat-feed.js           首页兼容读取脚本\n    │   ├── search-surface.js        搜索可见 DOM 观察脚本\n    │   └── licenses/                LICENSE 与 NOTICE（随 APK 分发）\n    ├── cpp/vault.c                  原生加固层源码（JNI：Vault.mix / Vault.guard）\n    ├── jniLibs/<abi>/libbatared.so  四个 ABI 的预编译原生库\n    └── res/                         drawable、mipmap、values、xml 等资源\ntools/                               构建辅助与测试夹具（stringseal、测试与补丁脚本）\n```\n\n仓库根目录另有：\n\n- `versions/<版本号>/`：各版本的源码快照与安装包（见下文版本归档表）\n- `docs/3.0/`：3.0 各版本的 `README-3.0.x.md` 与 `QA-*.md` 变更、自查记录\n- `docs/README-2.x.md`、`docs/VERSION-2.x.txt`、`docs/CHANGELOG-1.6.6.md`：2.x 与更早的说明归档\n- `extras/Batared-feedback-source.zip`：独立的用户反馈社区 Web 源码（前端 + Worker + D1）\n- `extras/Batared-website-feature-edition-source.zip`：在线主页的站点源码（已发布到 `gh-pages`）\n- `CHANGELOG.md`：3.0 系列变更汇总\n\n## 版本归档\n\n根目录为 **3.0.58（versionCode 308）** 源码。历史版本以「源码快照 + 安装包」存放在 [`versions/`](versions/)，共 27 个版本 / 57 个文件 / 约 69 MB。逐版变更见 [CHANGELOG.md](CHANGELOG.md)、`VERSION.txt` 与 `do",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-12-30T07:30:24.273863"
+  },
+  {
+    "basic_info": {
+      "name": "DeltaForceAssistant-Android",
+      "full_name": "iras1/DeltaForceAssistant-Android",
+      "owner": "iras1",
+      "description": "特勤处助手 · 三角洲自动化工具｜《三角洲行动》免费开源安卓版自动收菜助手。支持特勤处自动制造、定时上号、收益统计、多渠道消息推送。Android 11+ · Shizuku / Root",
+      "url": "https://github.com/iras1/DeltaForceAssistant-Android",
+      "clone_url": "https://github.com/iras1/DeltaForceAssistant-Android.git",
+      "ssh_url": "git@github.com:iras1/DeltaForceAssistant-Android.git",
+      "homepage": null,
+      "created_at": "2026-12-15T19:29:35Z",
+      "updated_at": "2026-12-30T06:45:59Z",
+      "pushed_at": "2026-12-26T00:16:35Z"
+    },
+    "stats": {
+      "stars": 120,
+      "forks": 14,
+      "watchers": 120,
+      "open_issues": 4,
+      "size": 27542
+    },
+    "tech_info": {
+      "language": "Java",
+      "languages": {
+        "Java": 1846082,
+        "Kotlin": 154393,
+        "PowerShell": 105233,
+        "C": 7323,
+        "AIDL": 2795
+      },
+      "license": "GNU Affero General Public License v3.0",
+      "topics": [
+        "android",
+        "android-automation",
+        "delta-force",
+        "deltaforce",
+        "game-assistant",
+        "java",
+        "ocr",
+        "onnxruntime",
+        "paddleocr",
+        "shizuku"
+      ]
+    },
+    "content": {
+      "readme": "<h1 align=\"center\"><img src=\"docs/images/cover.png\" width=\"770\" alt=\"特勤处助手 · 您的全自动上号收菜助手\"></h1>\n\n<p align=\"center\">\n  <strong>《三角洲行动》安卓版自动化助手</strong><br>\n  免费开源 · 自动收菜 · 定时上号 · 制造收益统计\n</p>\n\n<p align=\"center\">\n  Android 11+ · ARM64 · Shizuku / Root<br>\n  安卓运行层基于 <a href=\"#特别感谢\">MaaFwApp</a>，由 Ciallmiu 独立开发与维护。\n</p>\n\n<p align=\"center\">\n  <a href=\"#下载安装\"><strong>下载安装</strong></a>　·　<a href=\"#项目定位与功能边界\">功能边界</a>　·　<a href=\"#第一次使用\">第一次使用</a>　·　<a href=\"docs/USAGE.md\">使用手册</a>　·　<a href=\"docs/PRIVACY.md\">权限与隐私</a>　·　<a href=\"#升级和反馈\">反馈问题</a>\n</p>\n\n> [!IMPORTANT]\n> **关于项目后续更新与维护的说明**\n>\n> 特勤处助手是出于个人兴趣开发的免费开源项目。即日起，项目不再在抖音、哔哩哔哩等视频和社交平台进行宣传或发布动态。\n>\n> 后续版本更新与公告统一发布在 [GitHub Releases](https://github.com/iras1/DeltaForceAssistant-Android/releases)。使用中遇到问题，可以通过 [GitHub Issues](https://github.com/iras1/DeltaForceAssistant-Android/issues) 反馈。\n>\n> 项目转入不定期维护，主要优化现有功能的稳定性并进行必要的适配，不承诺更新频率或长期维护。感谢大家的理解与支持。\n\n> [!WARNING]\n> 使用第三方自动化工具存在游戏账号受到处罚的风险，项目无法保证账号安全。请遵守游戏相关规定。识别错误或行情变化也可能造成游戏内资源损失。首次使用建议只同步四站状态，保持自动解锁关闭。\n\n打开任务台，就能看到哪一站可以领取、哪一站还在制造。给每站选好下一件要做的物品，助手会在手机上读取游戏画面，按你的计划领取和续产。\n\n## ✨ 功能一览\n\n- 📊 **制造收益统计**\n  - 制造总览显示上次识别的哈夫币余额、更新时间和在制批次的预计净利润。产出日志汇总预计净收益。\n- 📱 **后台运行**\n  - 游戏在虚拟屏里运行，收菜时也能用手机聊天、看视频。\n- 🌾 **四站自动收菜**\n  - 自动领取技术中心、工作台、制药台和防具台的产物，再按你的计划继续制造。\n  - 想留个空位？把对应站点设为「不进行制造」，就只领不造。\n- ⏰ **定时收菜与无人值守**\n  - 可以指定每天几点收菜，也可以让助手看着倒计时，按最早完工的站点安排下一轮。\n  - 无人值守循环遇到断网或识别超时会提示原因，30 分钟后重新检查四站。下一次收菜更早时按收菜时间上线，仍遵守防顶号排除时段。\n- 🔓 **自动唤醒与解锁**\n  - 到点自动亮屏。提前设置好 PIN 或录制解锁手势后，助手可以尝试自动解锁。\n  - 不需要自动解锁时，请在首页关闭。[查看设置方法](docs/USAGE.md#巡检唤醒)\n- 📈 **收益榜与最高时薪**\n  - 根据 [moligod.com](https://moligod.com/crafting) 的行情，按站点和等级查看每小时净利润。选「最高时薪」，让助手自动挑选配方。\n- 📋 **自定义制造队列**\n  - 每个站都能单独设置做什么、做几次、先做哪件。整队做完后，还可以从头循环。\n- 💰 **分站补料预算**\n  - 指定配方每次打开普通清单都单独核对报价，预算填 0 时只用现有材料。最高时薪不限额。付费后遇到变价提醒会按新价买完并开工，总花费可能超过预算。\n- 🔔 **满仓保护与异常提醒**\n  - 领取或补料时满仓会跳过本站，其他站继续。开启通知后，遇到异常还能及时收到提醒。\n  - 支持企业微信、邮件、钉钉、飞书 / Lark、Bark、ntfy 和通用 Webhook。本机可分别开启任务开始、任务出错和账号满仓提醒。\n## 项目定位与功能边界\n\n特勤处助手是面向普通玩家的免费开源项目，专注于减少个人玩家在特勤处制造、领取和续产时的重复操作。\n\n为维护游戏环境和经济系统，也为了项目的长期发展，以下功能不在支持范围内：\n\n- 自动切换账号、轮流托管多个账号\n- 多实例并行运行、工作室批量管理\n- 自动售卖物资、倒卖子弹等市场交易自动化\n- 自动对局及其他影响竞技公平的功能\n\n现有的自动补料仅用于当前制造任务。项目不支持工作室运营、批量刷取游戏资源或代练，不接受上述功能的开发请求或合并申请。这些维护范围不限制开源许可证授予的权利。\n\n## 下载安装\n\n需要 **Android 11 或更高版本的 ARM64 手机**，并在本机安装游戏。控制服务需使用 **Shizuku 或 Root**，任选其一。未安装 Shizuku 时，可在首页「权限管理」直接点「安装」，无需另行下载。授权后助手能读取画面并模拟操作，请先阅读[权限与隐私说明](docs/PRIVACY.md)。\n\n1. 在本仓库的 [**Releases**](https://github.com/iras1/DeltaForceAssistant-Android/releases) 页面选择提供 APK 的正式版本，下载同一版本中以 `arm64-v8a.apk` 结尾的安装包和 `SHA256SUMS.txt`。\n2. 核对文件后用系统文件管理器打开 APK。若系统询问安装来源，仅临时允许本次使用的文件管理器，安装完成后可关闭该权限。\n3. 已安装测试版或自签名版的用户，请先看[升级说明](#升级和反馈)，避免丢失配置。\n\n<details>\n<summary>如何核对安装包和签名？</summary>\n\n在 Windows PowerShell 中将文件名换成实际下载的 APK 名称，执行以下命令。结果应与同版 `SHA256SUMS.txt` 中的值一致。\n\n```powershell\nGet-FileHash -Algorithm SHA256 -LiteralPath .\\下载的文件名.apk\n```\n\n包名为 `local.delta.collector`。安装了 Android SDK 的用户还可以执行 `apksigner verify --print-certs 下载的文件名.apk`，核对签名证书的 SHA-256 指纹。\n\n```text\nAEC0E10785A494076B2DFCB2A20D9EEB5135E784D166E74BDCD151A6088FE954\n```\n\n不同版本的文件哈希会变。遇到证书不匹配时，请暂停安装，核实下载来源。\n\n</details>\n\n## 第一次使用\n\n1. **连接游戏。** 在首页选择 Shizuku 或 Root，授权后会自动加载服务。请按首页提示核对后台权限。小米用户请在手机管家中手动确认自启动已开启。确认「安卓控制器」已选中游戏，未识别时手动选择。请提前登录游戏，先处理回归奖励等弹窗。\n2. **先看四站。** 在助手内打开游戏，点任务台预览进入全屏，手动操作到特勤处制造总览。退出全屏，点击「同步四站状态」。核对站点等级、产物和倒计时。\n3. **再试一轮。** 打开「制造策略」，四站都选指定配方或不进行制造。开启预算限制，四站都填 0。请避开不限额的最高时薪项。在「任务计划」中选「仅执行一次」，有人值守时点「开始任务」。运行中可随时点「停止任务」。\n\n切换游戏账号后请重新同步。若已解锁的配方仍显示无法制造，可在快捷选项或设置里重置配方。\n\n## 升级和反馈\n\n- **更新**　在首页点「检查更新」，也可以查看 [Releases](https://github.com/iras1/DeltaForceAssistant-Android/releases)。正式签名版下载后会核对 SHA-256、包名、版本号和签名，再由你确认安装。覆盖安装需要包名和签名兼容，版本号满足系统要求。若提示签名冲突，请保留原应用。卸载会清除本地配置，反馈 ZIP 不能恢复配置。\n- **调试反馈**　在「任务台 → 日志」开启调试模式并复现问题。确认重启后复现异常，可导出日志和可用的游戏画面。请先检查个人信息，详见[调试模式与反馈](docs/USAGE.md#调试模式与反馈)。\n- **普通问题**　在本仓库 **Issues → New issue** 选择[故障模板](.github/ISSUE_TEMPLATE/bug.yml)或[功能建议模板](.github/ISSUE_TEMPLATE/feature.yml)。请注明应用版本、手机系统、授权方式和复现步骤。\n- **隐私与安全**　不要公开原始反馈包、完整日志、账号、解锁信息、Webhook 或密钥。安全问题请按[私密报告说明](SECURITY.md)处理。\n\n## 💙 致谢\n\n### 特别感谢\n\n最初看到 [MaaDeltaForce](https://github.com/quensol/MaaDeltaForce) 时，我有了把特勤处助手做成手机版的想法。从任务台的布局到每天如何安排任务，[MaaAssistantArknights](https://github.com/MaaAssistantArknights/MaaAssistantArknights) 和 [MaaEnd](https://github.com/MaaEnd/MaaEnd) 都给了我很多启发。\n\n两个 MAA 项目直接支撑了助手的运行层和识别。\n\n- **[MaaFwApp](https://github.com/Aliothmoon/MaaFwApp/tree/66ba63ed6f7beb5bfaa712737f8a30715388c227)**　助手基于 MaaEnd 使用的 v0.3.0 改编了安卓运行层，负责虚拟屏、任务保活、特权连接和唤醒解锁等工作。\n- **[MaaFramework](https://github.com/MaaXYZ/MaaFramework)**　1.3.0 至 1.4.0 使用 6.0.0 版本识别游戏画面。现在由助手自己的图色与文字识别完成，匹配规则参照该版本实现，安装包不再包含它的引擎。\n\n感谢 MAA 社区的开发者和贡献者。你们公开的代码和文档，让我在不知道下一步怎么走的时候，找到了方向。\n\n### 开源项目与数据源\n\n- [MaaDeltaForce](https://github.com/quensol/MaaDeltaForce) 提供了四站配方分组和制造时薪算法的参考。[moligod.com](https://moligod.com/crafting) 提供制造行情数据。\n- [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) 提供 PP-OCRv6 文字识别模型。助手使用的模型和字符表与 [MaaCommonAssets](https://github.com/MaaXYZ/MaaCommonAssets) 收录的版本一致，模型通过 [ONNX Runtime](https://github.com/microsoft/onnxruntime) 在手机上运行。\n- [Shizuku](https://github.com/Rikka",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-12-30T07:30:25.525519"
+  },
+  {
+    "basic_info": {
+      "name": "FlashScope",
+      "full_name": "retro-citizen/FlashScope",
+      "owner": "retro-citizen",
+      "description": null,
+      "url": "https://github.com/retro-citizen/FlashScope",
+      "clone_url": "https://github.com/retro-citizen/FlashScope.git",
+      "ssh_url": "git@github.com:retro-citizen/FlashScope.git",
+      "homepage": null,
+      "created_at": "2026-12-22T15:04:08Z",
+      "updated_at": "2026-12-30T05:26:51Z",
+      "pushed_at": "2026-12-25T04:42:20Z"
+    },
+    "stats": {
+      "stars": 119,
+      "forks": 2,
+      "watchers": 119,
+      "open_issues": 1,
+      "size": 162
+    },
+    "tech_info": {
+      "language": "Java",
+      "languages": {
+        "Java": 48205,
+        "Shell": 9093,
+        "PowerShell": 1468
+      },
+      "license": null,
+      "topics": []
+    },
+    "content": {
+      "readme": "# FlashScope · 闪存体检 v2.0.1\n\n[下载 v2.0.1 APK / Download v2.0.1 APK](https://github.com/retro-citizen/FlashScope/releases/download/v2.0.1/FlashScope-v2.0.1.apk) · [核查源码 / Review source](https://github.com/retro-citizen/FlashScope/tree/v2.0.1)\n\nTXT 报告可以修改。2.0 版新增实时核验，方便你当场查看掌机读数。**防君子不防小人。**\n\n先点「系统直读」。读不到时，点「实时运行」，在 3 分钟内用掌机自带的 Root 工具运行弹窗指定的脚本，再回到应用看结果。已有记录时，点「重新运行」复测。\n\nTXT reports can be edited. FlashScope 2.0 lets you check readings on the spot. **It keeps honest people honest.**\n\nTap **System read** first. If readings are missing, tap **Run live**. Within 3 minutes, use your handheld’s root tool to run the script shown, then return to the app. If you see a saved result, tap **Run again** for a fresh reading.\n\n## Language / 语言 / 언어\n\n**한국어 지원 추가** · 더보기 → 언어 → 한국어\n\n新增韩语界面。在「更多 → 语言」选择 한국어，也可以跟随系统。感谢 @taekum1 在 [PR #2](https://github.com/retro-citizen/FlashScope/pull/2) 中贡献韩语翻译和语言切换功能！\n\nKorean is now available under More → Language. Special thanks to @taekum1 for the Korean translation and language picker update in PR #2.\n\nSystem default · 简体中文 · English · 한국어\n\n## Quick start\n\nInstall the APK from [Releases](https://github.com/retro-citizen/FlashScope/releases/latest). The app reads storage health locally without root or USB debugging. Lifetime A and B are separate wear estimates in 10% intervals. Do not add them together. Missing readings do not indicate good health.\n\nIf your handheld has a trusted root script runner, back up existing reports, export both scripts to Download, run only the freshly exported `run_flash_probe.sh` and use **Import report** to open `flash_probe_report.txt`. The script overwrites any previous report with the same name.\n\n在 Android 掌机上离线查看 UFS 和 eMMC 的寿命估算及备用块状态。应用无需联网、Root 或 USB 调试，不做写入压测。\n\n[下载最新版 APK](https://github.com/retro-citizen/FlashScope/releases/latest) · Android 8.0 及以上\n\n## 使用\n\n打开应用即可检测。部分固件限制普通应用读取健康信息，缺失的指标会显示为「未读到」。如果已有 flash_probe v4 报告，直接点「导入报告」。\n\n### 可选的 Root 脚本方案\n\n仅适用于提供可信 Root 脚本执行功能的掌机。应用本身不申请 Root。\n\n1. 先备份 Download 中的旧报告并移走同名旧脚本。在「更多 → TXT 脚本」中点「导出两个脚本」。Android 8 和 9 需要手动选择两次保存位置。\n2. 确认内置存储 Download 中有刚导出的 `flash_probe.sh` 和 `run_flash_probe.sh`，且文件名没有额外编号。只运行可信且未被改动的脚本。\n3. 用掌机自带的 Root 脚本功能执行 `run_flash_probe.sh`。它会调用主脚本，覆盖 Download 中的 `flash_probe_report.txt`。\n4. 回到应用点「导入报告」，在内置存储的 Download 中选择该文件。核对机型和生成时间，点「系统直读」可恢复实时检测。\n\n应用读取完整的 v4 文本报告（上限 512 KB），按健康字段完整度选择单个控制器。报告可能包含设备型号、固件、内存和系统路径，请在分享前检查内容。\n\n## 读数\n\n寿命 A、B 分别按 10% 一档显示已消耗的额定寿命。例如 0x01 表示已消耗 0–10%。备用块指标单独显示。读数无法证明芯片是否全新，也不能预测故障时间。\n\n## 构建\n\n在 PowerShell 中运行 `./build.ps1 -Tools <工具目录>`。工具目录需包含 JDK 17（jdk17*）、Android SDK Platform 34（android-34）和 Build Tools 34（android-14）。脚本生成本地测试签名，不能覆盖安装正式版。\n\n仓库不包含实机报告。解析器测试需要自行准备对应的七份 v4 样例。\n\nRun standalone receipt tests with JDK 17 from the source directory.\n\n    javac -encoding UTF-8 -d build/test Receipt.java tests/ReceiptCheck.java\n    java -cp build/test local.flashscope.ReceiptCheck\n",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-12-30T07:30:26.794902"
+  },
+  {
+    "basic_info": {
+      "name": "Galaxy-S25-Ultra-LiDAR",
+      "full_name": "iatethelogs/Galaxy-S25-Ultra-LiDAR",
+      "owner": "iatethelogs",
+      "description": "Использование встроенного дальномера (помощника автофокуса) в Galaxy Ultra (21, 22, 23, 24, 25, 26) как полноценный 3D сканер",
+      "url": "https://github.com/iatethelogs/Galaxy-S25-Ultra-LiDAR",
+      "clone_url": "https://github.com/iatethelogs/Galaxy-S25-Ultra-LiDAR.git",
+      "ssh_url": "git@github.com:iatethelogs/Galaxy-S25-Ultra-LiDAR.git",
+      "homepage": "",
+      "created_at": "2026-12-05T22:57:47Z",
+      "updated_at": "2026-12-29T12:23:46Z",
+      "pushed_at": "2026-12-08T13:47:06Z"
+    },
+    "stats": {
+      "stars": 111,
+      "forks": 9,
+      "watchers": 111,
+      "open_issues": 0,
+      "size": 1202
+    },
+    "tech_info": {
+      "language": "Java",
+      "languages": {
+        "Java": 454024,
+        "PowerShell": 2175,
+        "Batchfile": 1730
+      },
+      "license": null,
+      "topics": []
+    },
+    "content": {
+      "readme": "# Galaxy S25 Ultra LiDAR\n\n3D-сканер для Samsung Galaxy S25 Ultra на основе встроенного ToF-дальномера. Приложение объединяет измерения глубины, данные пространственного трекинга и изображения камеры для построения текстурированной полигональной модели. Все измерения, реконструкция, текстурирование и опциональный нейросетевой инференс выполняются локально на смартфоне.\n\n## Режимы\n\n- **Обычное сканирование** — аппаратный ToF 8×8, ARCore, построение сетки в реальном времени. Можно включить галочку «Использовать нейросеть для помощи LiDAR» перед входом в режим. По умолчанию она выключена.\n- **Макросканирование** — зарезервированный режим для небольших объектов; пока не реализован.\n\n## Настройки\n\nСмещение основной RGB-камеры относительно ToF задаётся в миллиметрах по осям телефона со стороны экрана: +X вправо, +Y вверх, +Z к экрану. Начальный профиль S25 Ultra: (+16, −18, 0) мм, углы 0°; линейное смещение оценено по расположению модулей на задней панели, глубина и углы задаются пользователем. Параметры внешней калибровки сохраняются на устройстве; преобразование ToF в координаты камеры учитывает обратный вектор смещения и поворот по трём осям.\n\n## Как работает сканер\n\n1. **Получение данных.** Camera2 читает вендорские метаданные Samsung `dofMultiInfo` и `dofMultiData`, из которых извлекаются 64 измерения глубины и временная метка. `ZoneGeometry` переводит глубину Z в XYZ по таблицам углов зон [STMicroelectronics](https://community.st.com/imaging-sensors-49/vl53l5cx-multi-zone-sensor-get-x-y-z-of-points-relative-to-origin-29010). В меню доступна прежняя радиальная модель для сравнения. RGB-кадры сохраняются вместе с параметрами проекции камеры.\n2. **Положение телефона.** ARCore и IMU отслеживают перемещение и вращение. По временным меткам измерения сопоставляются с позами; при необходимости поза интерполируется. Кадры с нестабильным трекингом, резким движением и сомнительными расстояниями отбрасываются.\n3. **Объединение измерений.** Лучи ToF переводятся в координаты скана. `ScanMap` объединяет повторные наблюдения в пространственной карте surfel, уточняет существующие элементы вдоль нормалей взвешенным усреднением и согласует новые кадры с уже построенной поверхностью. `PlaneMap` накапливает устойчивые плоскости как общие уравнения с ограниченной областью измеренных UV-ячеек (8 мм). Повторные кадры уточняют параметры плоскости и подтверждение существующих ячеек; соседние измерения используют уже существующую вершину, а новые элементы добавляются в ещё не измеренные ячейки. Независимые физические проходы подтверждают поверхность. Подтверждённая зелёная поверхность служит геометрической опорой: повторные выбросы не создают новый слой, а новый выступ внутри её области требует согласованных соседних зон и независимых наблюдений. `EdgeRefinement` уточняет внешние границы плоскостей по согласованному перепаду глубины в соседних зонах с нескольких положений телефона. Подтверждённый край ограничивает отображаемую и итоговую геометрию, не удаляя исходные измерения и не сбрасывая покрытие внутри плоскости. Покрытие привязано к локальным участкам поверхности и показывается от красного до зелёного (пять независимых наблюдений с проверкой остаточной ошибки).\n4. **Геометрия.** `SurfaceMesh` строит связные участки триангуляцией Делоне, разделяет слои глубины, согласует высоты соседних измерений, исправляет изолированные провалы и выступы по окружающей поверхности и соединяет границы. `MeshPolish` выполняет двустороннее сглаживание, а `SurfaceRefinement` уточняет существующие вершины по согласованному полю смещений без повторной триангуляции. Вершины подтверждённых плоскостей проецируются на их общее уравнение и сохраняют согласованную геометрию при повторных проходах. При расширении области сканирования сохраняются треугольники подтверждённых участков, новые грани добавляются вне их измеренной области; перекрывающиеся грани удаляются. При построении предпросмотра и завершении сканирования `MeshUnify` соединяет соседние границы, заполняет локальные пропуски существующими вершинами и объединяет близкие граничные вершины, устраняет T-стыки и соединяет согласованные края, после чего удаляются перекрывающиеся грани, заполняются замкнутые внутренние отверстия и выполняется сглаживание с коррекцией локальных выбросов по пространственному окружению. `SpikeFilter` устраняет одиночные пики и провалы, а `WaveFilter` выравнивает групповые неровности по многокольцевой робастной регрессии. Разветвлённые внутренние контуры также проверяются на локальные отверстия; сетка повторно сглаживается после адаптивной детализации. `MeshDetail` адаптивно дробит грани по достоверности: красные крупнее, зелёные мельче; новые вершины корректируются по согласованным измерениям. Базовая топология сохраняется для повторного уточнения. После завершения `FinalRetopology` выполняет отдельную объёмную реконструкцию: растеризация треугольников в адаптивную воксельную сетку, морфологическое замыкание разрывов, сглаживание скалярного поля, выделение крупнейшей связн",
+      "default_branch": "main"
+    },
+    "fetched_at": "2026-12-30T07:30:28.252637"
+  }
+]

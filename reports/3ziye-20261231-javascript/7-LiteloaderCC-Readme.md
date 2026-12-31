@@ -1,0 +1,100 @@
+<h1 align="center">LiteLoaderCC</h1>
+
+<p align="center">
+  <img src="docs/images/badge.jpg" alt="Claude你坏事做尽！😡" width="860">
+</p>
+
+<p align="center"><strong>简体中文</strong> · <a href="README.en.md">English</a></p>
+
+<p align="center">
+  <img src="installer/src-tauri/icons/icon.png" alt="LiteLoaderCC" width="180" height="180">
+</p>
+
+<p align="center">
+  <a href="https://trendshift.io/repositories/434630"><img src="https://trendshift.io/api/badge/trendshift/repositories/434630/daily?language=JavaScript" alt="Trendshift JavaScript 日榜第 3 名" width="250" height="55"></a>
+  <a href="https://trendshift.io/repositories/434630"><img src="https://trendshift.io/api/badge/trendshift/repositories/434630/daily" alt="Trendshift 全站日榜第 17 名" width="250" height="55"></a>
+</p>
+
+<p align="center"><strong>给 Claude Desktop 装上插件，Fuck Claude！</strong></p>
+
+<p align="center">📢 本项目作者的推特（X）账号是 <strong><a href="https://x.com/SuperWJZ">@SuperWJZ</a></strong>，不是 <a href="https://x.com/WildVariable01">@WildVariable01</a>，希望大家知道我才是作者。感谢所有帮忙传播和支持的朋友！(・ω・)ノ</p>
+
+> [!IMPORTANT]
+> **WJZ_P：感谢大家的传播与支持！(・ω・)ノ**
+>
+> | 时间（UTC+8） | 发生了什么 |
+> | --- | --- |
+> | 12 月 27 日 约 02:00 | 我在 [Linux Do](https://linux.do/t/topic/3436061) 发帖公开 `umber-finch` 的完整拆解 |
+> | 12 月 27 日 中午 | [V2EX](https://www.v2ex.com/t/1267917)、[B站](https://www.bilibili.com/opus/1286375454288117800) 相继发布，大家开始扩散 |
+> | 12 月 28 日 11:03 | 官方上传新版 **20.3155.2**，`umber-finch` **消失了** |
+>
+> **从发帖到模块消失，只过了约 33 小时。** 这到底是不是巧合呢？(¬‿¬)
+>
+> 现已确认：Claude 桌面端 **20.3155.2** 的 **Windows 和 macOS 版均已移除 `umber-finch` 设备检查模块**。官方安装包中不再包含 `umber-finch.bin`，`app.asar` 中的相关代码也已全部消失；Linux 版的 `app.asar` 中同样没有发现。
+>
+> **顺带说一下 Glistening Summit：** 针对最近外网热议的 `cai_glistening_summit`，我也拆了最新官方包。它确实出现在 `20.3155.2` 的随包网页代码里（`SendBrowserReport` 浏览器上报组件，随包副本中默认关闭），但在最新版 macOS `20.10192.0` / `20.10192.1` / `20.10767.0` 与 Windows `20.10192.0` / `20.10192.1` 的 `app.asar` / `ion-dist.asar` 中已经零命中。第三方 Sift 配置仍在。详见[披露报告](https://github.com/LiteLoaderCC/claude-risk-control-report)。
+>
+> **第三方 Sift 信标也还在，而且已经实机抓到。** 桌面端页面会从 `s-cdn.anthropic.com/js/s-122.js` 加载 Sift 脚本：登录页（`claude.ai/login`）先发一次 1×1 GIF 信标（实测 77 个参数，无 `ui`），登录后的新会话页再发一次（79 个参数，含明文账户 UUID `ui`）。两次都带着设备 UUID `uu`（来自 `__ssid` cookie）、会话哈希 `S`、`bk`，以及 `hc`/`fdm`（实测 14 线程 / 32 GB）、`sw`/`sh`（2560×1440）和 canvas/音频/WebGL/math/插件/MIME 指纹哈希；请求没有 `Cookie` 头，`uu` 直接拼在 URL 里。Anti Check 已加入「改写 Sift 浏览器上报」开关，可在信标发出前改写这些字段。抓包见[脱敏记录](https://github.com/LiteLoaderCC/claude-risk-control-report/blob/main/evidence/sift/capture-2026-12-30.json)，字段与脚本分析见[披露报告](https://github.com/LiteLoaderCC/claude-risk-control-report)。
+>
+> 不过还是要提醒大家：现在下掉了，不代表以后不会再加回来，也可能换一种形式出现，其他数据上报也仍需留意。后续版本我会继续关注。( •̀ω•́ )✧
+>
+> 所以，升级到 20.3155.2 之后，再为了应对 `umber-finch` 下载本插件，意义已经不大了。不过既然你都看到这里了，**点个 Star ⭐ 再走吧！**(๑•̀ㅂ•́)و✧
+>
+> **完整证据：[20.3155.2 核验记录](https://github.com/LiteLoaderCC/claude-risk-control-report/blob/main/evidence/umber-finch/20.3155.2/verification.json)** · [Claude 风控上报披露报告](https://github.com/LiteLoaderCC/claude-risk-control-report) · [umber-finch 原始证据](https://github.com/LiteLoaderCC/claude-risk-control-report/tree/main/evidence/umber-finch)
+
+<p align="center">
+  <a href="#为什么做这个">为什么做这个</a> ·
+  <a href="#claude-采集了什么">隐私调查</a> ·
+  <a href="https://github.com/LiteLoaderCC/claude-risk-control-report">风控披露报告</a> ·
+  <a href="#安装">下载与使用</a> ·
+  <a href="#插件">插件</a> ·
+  <a href="#写一个插件">开发</a> ·
+  <a href="#风险">风险</a>
+</p>
+
+<p align="center">
+  <img src="docs/images/panel.png" alt="LiteLoaderCC 插件加载器首页：版本信息、插件开关与检查更新" width="860">
+</p>
+<p align="center"><sub>插件加载器首页 UI：版本、插件开关与检查更新</sub></p>
+
+<p align="center">
+  <img src="docs/images/installer.png" alt="LiteLoaderCC 安装器：Claude Desktop 注入开关与运行日志" width="520">
+</p>
+<p align="center"><sub>安装器 UI：一键注入 / 恢复，实时查看运行日志</sub></p>
+
+## 为什么做这个
+
+不多说了，Fuck Claude！
+
+主播我在今年的七月份左右准备购买A/订阅，一登上去告诉我说我的账号24年就被封了，接着我把账号删除，然后重新注册，没想到注册上了，就一直用了下来。
+
+结果这个五个月的Ultra号在12月16日被封了，当时是晚上八点多，我还在debug代码呢，突然输入框就被锁定了，告诉我organization is on hold什么的，后面去申诉也不给解封。我气不过，第二天又注册了个pro的，只活了三天，走谷歌退款也不给我退。。。A/你不是人啊！为了你，我要搓一个插件框架+对应插件来反检测:😡！
+
+所以我写了 **LiteLoaderCC**，一个给 Claude Desktop 用的开源插件框架。我做的核心插件叫 [Anti Check](https://github.com/LiteLoaderCC/LiteloaderCC-AntiCheck/blob/main/README.md)，把设备检查项和本机取值放到面板里。你也可以在这里管理自己的插件。
+
+<p align="center">
+  <img src="docs/images/大肥鱼玩弄Claude.webp" alt="大肥鱼玩弄 Claude：蓝发女仆抱着橙发小人，摆弄它的双手" width="288">
+</p>
+<p align="center"><sub>大肥鱼玩弄 Claude：本项目由 DeepSeek 指挥 Opus 开发 (¬‿¬)</sub></p>
+
+## 相关技术贴
+
+### [B站专栏](https://www.bilibili.com/opus/1286375454288117800)
+### [V2ex](https://www.v2ex.com/t/1267917)
+### [Linux Do](https://linux.do/t/topic/3436061)
+
+有兴趣详细了解的可以看⬆️的帖子
+
+## Claude 采集了什么
+
+![Windows 版 Claude Desktop 20.3155.1：一次抓包中服务端指定了 26 项检查；一次离线测试中组件向系统查询 153 次，生成含 136 个字段的报告。](docs/images/intro-evidence.svg)
+
+### 从数据上能看到，A/有做一些比较丧心病狂的数据上报：
+* 5s内键鼠计数
+我猜A÷搞这个是用来检测是否为真人登录，为0的话号池的概率就比较大这样？
+
+* 是否使用了Clash
+
+还有一个很好玩的点，当Claude检测到你监听了本地的7890端口时，就会在上报数据里给你加个“Clash”标记，因为Clash等许多代理软件的默认监听端口就是7890(我用的NekoBox，也是7890)，所以如果你恰好用了这类默认端口为7890的代理，并且没有改监听端口的话，恭喜你，A÷就会把你标记为使用了代理的用户！😡
+
+一些大家之前都猜测过，现在我实锤了的上报字段：
